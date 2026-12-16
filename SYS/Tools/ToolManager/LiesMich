@@ -5,14 +5,16 @@ TITEL
 
 VERSION
 
-   2.1
+   2.2 (Alpha)
 
 AUTOR
 
-   Stefan Becker
+   Stefan Becker (ursprünglicher Autor, 1990-1996)
+   amigazen project (Aktualisierung und Paketierung, 2026)
 
-   E-Mail: stefanb@pool.informatik.rwth-aachen.de
-           stefanb@yello.adsp.sub.org
+   GitHub: https://github.com/amigazen/ToolManager/
+   Web:    http://www.amigazen.com/
+   E-Mail: toolkit@amigazen.com
 
 BESCHREIBUNG
 
@@ -27,42 +29,86 @@ BESCHREIBUNG
 
 NEUE MERKMALE:
 
-   Änderungen seit der Version 2.0:
+   Änderungen seit der Version 2.1b:
 
-   - Neue Programmobjekttypen: Dock, Hot Key, Network
-   - Neue Dock-Objekt Parameter: Backdrop, Stationär
-   - Neuer Objekttyp: Zugriff
-   - Netzwerkunterstützung
-   - Das Voreinsteller Hauptfenster ist jetzt ein AppWindow
-   - Tastenkürzel für die Gadgets im Voreinsteller
-   - Neue Tooltypes für den Voreinsteller
-   - Mehrere Fehler beseitigt
-   - Verbesserte Dokumentation
+   - Neue ReAction-Version des Voreinstellers (RAToolManager) zusätzlich zum
+     klassischen GadTools-Voreinsteller
+   - Bild-Objekte können jedes Bildformat und Sound-Objekte jedes Tonformat
+     verwenden, das von DataTypes unterstützt wird
+   - Programme werden über die workbench.library API gestartet, wenn V45 oder
+     höher (AmigaOS 3.2) vorhanden ist; WBStart-Handler wird dann nicht mehr
+     benötigt
+   - Mehrere Tools-AppMenüs in der Menüleiste der Workbench, wenn
+     workbench.library V44 oder höher vorhanden ist
+   - Piktogramme werden mit icon.library V44 oder höher geladen und an den
+     Dock-Screen angepasst
+   - Die Konfiguration wird in ENV:ToolManager/toolmanager.prefs und
+     ENVARC:ToolManager/toolmanager.prefs gespeichert; der alte Dateiname wird
+     weiterhin gelesen
+   - Dock-Fenster können mit den Commodities-Exchange-Befehlen Appear und
+     Disappear versteckt und wieder gezeigt werden
+   - Verständlichere Bezeichnungen für die Dock-Parameter und ein
+     Dock-Editor-Layout, das sich dem Bildschirmzeichensatz anpasst und auf
+     kleine Bildschirme passt
+   - Der Voreinsteller und das ToolManager-Startprogramm benutzen
+     requester.class, wenn sie installiert ist
+   - Neues Hilfsprogramm TM2Ascii (von Michael Illgner) wandelt
+     Konfigurationsdateien in Text und zurück
+   - Absturz der Docks mit Guru 8100 000F beim Öffnen von Piktogramm-Bildern
+     behoben
+   - Auswertung der Konfigurationsdatei (Speichersicherheit, Exec-Listen) und
+     Speichern der Konfiguration korrigiert
+   - Speicherfehler bei der Benutzung der Gadgets Testen, Sichern und Benutzen
+     behoben
+   - Mehrere Probleme beim Neuladen der Konfiguration und beim Beenden des
+     Handlers behoben
+   - Dokumentation und Copyright-Vermerke aktualisiert
+
+   Die vollständige Liste steht in der Datei CHANGELOG.md im Quelltext-
+   Repository.
 
 SYSTEMVORAUSSETZUNGEN
 
    Benötigt OS 2.04 oder höher.
    Lokalisation benötigt OS 2.1 oder höher.
+   Das Starten von Programmen über die Workbench API benötigt
+   workbench.library V45 oder höher (AmigaOS 3.2); mehrere Tools-AppMenüs
+   benötigen V44.
+   Der ReAction-Voreinsteller benötigt AmigaOS 3.2 oder höher.
    Eine Festplatte wird empfohlen beim Entpacken der kompletten Distribution.
 
-MASCHINENNAMEN
+BEZUGSQUELLE
 
-   amiga.physik.unizh.ch  [130.60.80.80]     /pub/aminet/os20/utils
-   ftp.dfv.rwth-aachen.de [137.226.4.105???] /pub/amiga/utilities
+   https://github.com/amigazen/ToolManager/
 
-   und natürlich alle AmiNet Mirrors...
+SCREENNOTIFY
 
-DATEINAMEN
+   ScreenNotify (screennotify.library), das ToolManager 2.1b benutzte, um
+   Docks automatisch beim Öffnen und Schließen von Public Screens zu öffnen
+   und zu schließen, wird von ToolManager 2.2 NICHT UNTERSTÜTZT und von
+   seiner Benutzung wird ABGERATEN, da es Dead Locks verursachen kann.
+   Installieren Sie screennotify.library nicht und entfernen Sie sie aus
+   LIBS:, falls sie bereits installiert ist.
 
-   ToolManager2_1bin.lha - Programme und Dokumentation (ASCII, AmigaGuide, TeX)
-   ToolManager2_1gfx.lha - Animationen, Brushes und Piktogramme
-   ToolManager2_1src.lha - Quelltexte und Hilfsmittel für Programmierer
+DANKSAGUNGEN
+
+   Das ursprüngliche ToolManager ist (c) 1990-93 Stefan Becker. Die
+   Danksagungen der ursprünglichen Version sind in der Dokumentation
+   erhalten (siehe Docs). TM2Ascii stammt von Michael Illgner. Die
+   Aktualisierung und Paketierung von 2.2 ist (c) 2026 amigazen project.
 
 PREIS
 
-   ToolManager 2.1 ist GiftWare. Empfohlene Spende: US $10-$20 oder 10-20DM.
+   ToolManager 2.0 und 2.1 wurden vom ursprünglichen Autor als GiftWare
+   veröffentlicht. Stefan Becker ist nicht mit dem amigazen project
+   verbunden und unter den in früheren Versionen angegebenen Adressen nicht
+   mehr erreichbar. Bitte schicken Sie daher keine Spenden oder Post an diese
+   Adressen.
 
 STATUS
 
-   Freely Distributable, (c) 1990-93 Stefan Becker
+   Freely Distributable, (c) 1990-93 Stefan Becker, (c) 2026 amigazen project
+   Das ursprüngliche Copyright und die Erlaubnisvermerke von Stefan Becker
+   bleiben in Kraft, und die Änderungen werden unter denselben Bedingungen
+   verbreitet. Einzelheiten stehen in der Dokumentation.
 

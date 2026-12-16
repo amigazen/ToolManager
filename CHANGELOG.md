@@ -30,12 +30,13 @@ ToolManager history is taken from the original documentation (Stefan Becker, 199
 
 ### Changed
 
-- **Dock flag labels** Dock flags now have clearer names: Activated is "Open at Startup", Centered is "Mouse Relative", Frontmost is "Open on Frontmost Screen", Backdrop is "Backdrop mode", Sticky is "Keep Position", Menu is "Add Menu", Pop Up is "Close on Click", Text is "Text only", Pattern is "Backfill Pattern" and Vertical is "Vertical Dragbar"; all locale catalogs are translated
+- **Dock flag labels** Dock flags now have clearer names: Activated is "Open at Startup", Centered is "Mouse Relative", Frontmost is "Frontmost Screen", Backdrop is "Backdrop mode", Sticky is "Keep Position", Menu is "Add Menu", Pop Up is "Close on Click", Text is "Text only", Pattern is "Backfill Pattern" and Vertical is "Vertical Dragbar"; all locale catalogs are translated
 - **Dock window layout** The dock editor in both prefs programs uses a two-column, font-sensitive checkbox layout (new `LabelWidth()` measures labels the way gtlayout does), so the window fits small screens
 - **Dialog text** "OK" button is now "Ok"; the quit confirmation is shortened to a single question wrapped onto two lines, with Ok|Cancel buttons, in all locales
 - **About text** The preferences About requester describes version 2.2
 - **Prefs buffers** Reduced default buffer sizes in the prefs parser
 - **Version metadata** Version strings in all components set to 2.2
+- **ScreenNotify** `screennotify.library` is not supported by ToolManager 2.2 and its use is not recommended, because it can cause deadlocks; the documentation now says so
 
 ### Fixed
 

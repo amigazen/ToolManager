@@ -21,16 +21,16 @@ VOID QuitToolManager() ()
 *
 * Handle management
 *
-APTR AllocTMHandle() ()
-VOID FreeTMHandle(APTR handle) (a0)
+void *AllocTMHandle() ()
+VOID FreeTMHandle(void *handle) (a0)
 *
 * Object management
 *
-BOOL CreateTMObjectTagList(APTR handle, STRPTR object, ULONG type, struct TagItem *tags) (a0,a1,d0,a2)
+BOOL CreateTMObjectTagList(void *handle, char *object, ULONG type, struct TagItem *tags) (a0,a1,d0,a2)
 ==varargs
-BOOL CreateTMObjectTags(APTR handle, STRPTR object, ULONG type, ...) (a0,a1,d0,a2)
-BOOL DeleteTMObject(APTR handle, STRPTR object) (a0,a1)
-BOOL ChangeTMObjectTagList(APTR handle, STRPTR object, struct TagItem *tags) (a0,a1,a2)
+BOOL CreateTMObjectTags(void *handle, char *object, ULONG type, ...) (a0,a1,d0,a2)
+BOOL DeleteTMObject(void *handle, char *object) (a0,a1)
+BOOL ChangeTMObjectTagList(void *handle, char *object, struct TagItem *tags) (a0,a1,a2)
 ==varargs
-BOOL ChangeTMObjectTags(APTR handle, STRPTR object, ...) (a0,a1,a2)
+BOOL ChangeTMObjectTags(void *handle, char *object, ...) (a0,a1,a2)
 ==end

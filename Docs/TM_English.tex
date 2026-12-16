@@ -2,17 +2,17 @@
 \input texinfo
 @c %**start of header
 @setfilename TM_English.info
-@settitle ToolManager 2.1 Documentation
+@settitle ToolManager 2.2 Documentation
 @setchapternewpage on
 @c %**end of header
 
 
 @comment
-@comment  TM_English.tex V2.1
+@comment  TM_English.tex V2.2
 @comment
 @comment  English documentation for ToolManager (Texinfo format)
 @comment
-@comment  (c) 1990-1993 Stefan Becker
+@comment  (c) 1990-1993 Stefan Becker, (c) 2026 amigazen project
 @comment
 
 
@@ -24,8 +24,8 @@
 @title{ToolManager}
 @subtitle{An extension for the Amiga Workbench}
 @subtitle{}
-@subtitle{Version 2.1}
-@subtitle{16 May 1993}
+@subtitle{Version 2.2}
+@subtitle{December 2026}
 
 @page
 @vskip 0pt plus 1filll
@@ -37,6 +37,12 @@
 @comment ----------------------------------------------------------------
 
 Copyright @copyright{} 1990-93 Stefan Becker
+
+Copyright @copyright{} 2026 amigazen project
+
+ToolManager 2.2 (2026) was updated and repackaged by the amigazen project. The
+original copyright and the permission notices of Stefan Becker remain in force,
+and the changes are distributed under the same terms.
 
 Permission is granted to make and distribute verbatim copies of this manual
 provided the copyright notice and this permission notice are preserved on
@@ -63,10 +69,9 @@ DM.
 
 Permission is granted to include this package in Public-Domain collections,
 especially in Fred Fishs Amiga Disk Library (including CD ROM versions of it).
-The distribution file may be uploaded to Bulletin Board Systems or FTP
-servers. If you want to distribute this program you @strong{must} use the
-original distribution archives @file{ToolManager2_1bin.lha},
-@file{ToolManager2_1gfx.lha} and @file{ToolManager2_1src.lha}.
+The distribution file may be uploaded to Bulletin Board Systems or FTP servers.
+If you want to distribute this program you @strong{must} use the original
+distribution archive of the amigazen project release of ToolManager 2.2.
 
 None of the programs nor the source code (nor parts of it) may be included or
 used in commercial programs unless by written permission from the author.
@@ -90,18 +95,18 @@ This also includes any machine which is used for training persons for
 @comment ----------------------------------------------------------------
 @ifinfo
 @node Top, Copyright, (dir), (dir)
-@top ToolManager 2.1 Documentation
+@top ToolManager 2.2 Documentation
 
 @menu
 Chapters for @emph{all} users:
 
 * Copyright::                 Copyright and other legal stuff
 * Important::                 Important notes
-* Authors address::           Where to send bug reports, comments & donations
+* Authors address::           Where to send bug reports and comments
 
 Chapters for impatient users:
 
-* Quick installation::        How to install ToolManager 2.1 the fast way
+* Quick installation::        How to install ToolManager 2.2 the fast way
 
 Chapters for first-time users:
 
@@ -146,6 +151,12 @@ Appendices:
 
 Copyright @copyright{} 1990-93 Stefan Becker
 
+Copyright @copyright{} 2026 amigazen project
+
+ToolManager 2.2 (2026) was updated and repackaged by the amigazen project. The
+original copyright and the permission notices of Stefan Becker remain in force,
+and the changes are distributed under the same terms.
+
 Permission is granted to make and distribute verbatim copies of this manual
 provided the copyright notice and this permission notice are preserved on
 all copies.
@@ -171,10 +182,9 @@ DM.
 
 Permission is granted to include this package in Public-Domain collections,
 especially in Fred Fishs Amiga Disk Library (including CD ROM versions of it).
-The distribution file may be uploaded to Bulletin Board Systems or FTP
-servers. If you want to distribute this program you @strong{must} use the
-original distribution archives @file{ToolManager2_1bin.lha},
-@file{ToolManager2_1gfx.lha} and @file{ToolManager2_1src.lha}.
+The distribution file may be uploaded to Bulletin Board Systems or FTP servers.
+If you want to distribute this program you @strong{must} use the original
+distribution archive of the amigazen project release of ToolManager 2.2.
 
 None of the programs nor the source code (nor parts of it) may be included or
 used in commercial programs unless by written permission from the author.
@@ -200,7 +210,7 @@ This also includes any machine which is used for training persons for
 @cindex Important notes
 @cindex V38 (and higher) features
 
-Welcome to the wonderful world of ToolManager 2.1 :-)
+Welcome to the wonderful world of ToolManager 2.2 :-)
 
 @itemize @minus
 
@@ -209,16 +219,18 @@ ToolManager and its concepts have drastically changed (@pxref{History})
 since the release 1.5.
 
 @item
-Starting with the ToolManager 2.0 release, this program has a @emph{GiftWare}
-option. If you like the program and use it very often, you should consider to
-send a little donation to honor the work that the author has put into this
-program. I suggest a donation of US $10-$20 or 10-20 DM. Please don't send
-cheques or money orders from outside Europe, because most often cashing those
-items costs more than what they amount to.
+ToolManager 2.0 and 2.1 were released as @emph{GiftWare} by the original
+author, Stefan Becker. Stefan Becker is not affiliated with the amigazen
+project and can no longer be reached at the addresses given in earlier
+releases, so please do not send donations or mail to them. Bug reports and
+comments about ToolManager 2.2 are welcome at the amigazen project.
+@xref{Authors address}.
 
-If you don't send the donation or can't afford it, you needn't feel bad
-about it. Please send me a note saying that you are using ToolManager anyway
-(I like to get fan mail :-). @xref{Authors address}.
+@item
+ScreenNotify (@file{screennotify.library}) is not supported by ToolManager 2.2
+and its use is not recommended, because it can cause dead locks. Remove
+@file{screennotify.library} from @file{LIBS:} to switch off the automatic
+opening and closing of docks.
 
 @item
 Users of ToolManager 1.X/2.0 can start with the quick installation chapter
@@ -236,7 +248,7 @@ First-time users should read the entire document to understand the concept and
 purpose of the program. Start with @ref{Introduction}.
 
 @item
-ToolManager 2.1 uses some features of AmigaOS Release V38 (and higher) and it
+ToolManager 2.2 uses some features of AmigaOS Release V38 (and higher) and it
 supports the new AmigaOS networking features, which will (hopefully) be
 available soon to all Amiga users. If you are still using Release 2.0 (referred
 to as V37 in this document), you need not worry since ToolManager doesn't rely
@@ -253,45 +265,30 @@ on these features. All extended features are marked in this documentation.
 @comment --- Chapter: Authors address                                 ---
 @comment ----------------------------------------------------------------
 @node Authors address, Quick installation, Important, Top
-@chapter Where to send bug reports, comments & donations
+@chapter Where to send bug reports and comments
 @cindex Address
 @cindex Bug reports
 @cindex Comments
-@cindex Donations
 @cindex E-Mail
 @cindex InterNet address
-@cindex Postal address
 
-The author can be reached at the following addresses:
+Bug reports, comments, translations and contributions for ToolManager 2.2 are
+welcome at the amigazen project:
 
 @table @asis
-@item Postal address:
+@item GitHub:
+https://github.com/amigazen/ToolManager/
 
-@example
+@item Web:
+http://www.amigazen.com/
 
-     Stefan Becker
-     Holsteinstrasse 9
-5100 Aachen
-     GERMANY
-@end example
-
-Please use the following address after the 1-July-93:
-
-@example
-
-      Stefan Becker
-      Holsteinstrasse 9
-52068 Aachen
-      GERMANY
-@end example
-
-@item InterNet Electronic Mail:
-
-@example
-
-stefanb@@pool.informatik.rwth-aachen.de
-@end example
+@item E-Mail:
+toolkit@@amigazen.com
 @end table
+
+The original author, Stefan Becker, is not affiliated with the amigazen
+project. The postal and e-mail addresses given in earlier releases of this
+document are no longer valid and have been removed.
 
 @comment ----------------------------------------------------------------
 
@@ -303,12 +300,12 @@ stefanb@@pool.informatik.rwth-aachen.de
 @comment --- Chapter: Quick installation                              ---
 @comment ----------------------------------------------------------------
 @node Quick installation, Introduction, Authors address, Top
-@chapter How to install ToolManager 2.1 the fast way
+@chapter How to install ToolManager 2.2 the fast way
 @cindex Fast installation
 @cindex Installation (quick)
 @cindex Quick installation
 
-The basic ToolManager 2.1 installation consists of the following four parts:
+The basic ToolManager 2.2 installation consists of the following four parts:
 
 @table @asis
 @item @file{Libs/toolmanager.library} @result{} @file{LIBS:}
@@ -339,6 +336,12 @@ information look into the ToolManager object descriptions (@pxref{Objects}).
 The distribution includes an example configuration file called
 @file{TM_Demo.prefs}. You can load it into the preferences editor with the
 @code{Open} menu item.
+
+ToolManager 2.2 starts programs through the Workbench API when
+workbench.library V45 or higher (AmigaOS 3.2) is available. In that case
+@file{L/WBStart-Handler} is not needed. For AmigaOS 3.2 and higher a ReAction
+version of the preferences editor, @file{Prefs/RAToolManager}, is included as
+well.
 
 @comment ----------------------------------------------------------------
 
@@ -399,7 +402,7 @@ objects}.
 @cindex Introduction to ToolManager objects
 @cindex Program concepts
 
-ToolManager 2.1 uses a new object-oriented approach to provide a flexible and
+ToolManager 2.2 uses a new object-oriented approach to provide a flexible and
 extendable system. This approach made it possible to enhance several
 ToolManager features of the 1.X versions, e.g.@: you can now have multiple
 docks.
@@ -507,7 +510,7 @@ at the demo configuration in the file @file{TM_Demo.prefs}.
 @cindex Distribution files
 @cindex Reference: Distribution files
 
-The complete ToolManager 2.1 distribution consists of several directories which
+The complete ToolManager 2.2 distribution consists of several directories which
 are explained below. Note that the distribution is split up into three parts,
 so you may not have all directories which are mentioned below.
 
@@ -521,7 +524,7 @@ so you may not have all directories which are mentioned below.
 * Prefs::            ToolManager preferences editor
 * Programmers::      Programmer support files
 * Scripts::          ARexx & Shell scripts
-* Source::           Complete source code for ToolManager 2.1
+* Source::           Complete source code for ToolManager 2.2
 * WBStartup::        Utility programs
 @end menu
 
@@ -553,7 +556,7 @@ interface.
 @table @asis
 @item Prefix @file{TM_<language>}
 This file contains the documentation for the specified language. Currently
-available languages are: Deutsch, English, Français, Svenska.
+available languages are: Deutsch, English, Français, Italiano, Norsk.
 
 @item Postfix @file{.doc}
 This file contains the documentation as plain ASCII text.
@@ -677,6 +680,10 @@ ToolManager won't be able to start any Exec objects by the WB startup method
 
 The complete package WBStart 1.2 may be found on Fish Disk #757.
 
+ToolManager 2.2 starts programs through the Workbench API when
+workbench.library V45 or higher (AmigaOS 3.2) is available. In that case
+@file{WBStart-Handler} is no longer needed.
+
 @comment ----------------------------------------------------------------
 
 
@@ -746,6 +753,11 @@ The ToolManager preferences editor and its icon reside in this directory. Copy
 both files to the directory @file{SYS:Prefs}. For further information on the
 editor see @ref{Preferences}.
 
+Two versions of the editor are provided: @file{ToolManager} is the classic
+GadTools version and @file{RAToolManager} is a ReAction version for AmigaOS 3.2
+and higher. Both offer the same functions and edit the same configuration
+files, so you can copy the one you prefer (or both) to @file{SYS:Prefs}.
+
 @comment ----------------------------------------------------------------
 
 
@@ -803,14 +815,15 @@ authors environment or shell, so you may have to modify them.
 @cindex Source directory
 @cindex Translators
 
-This directory contains the complete source code to ToolManager 2.1 and its
+This directory contains the complete source code to ToolManager 2.2 and its
 utilities. Each program has its own sub-directory. The author provides the
 source code as an example for OS 2.x/3.0 programming.
 
 The @file{locale} sub-directory is of interest for translators. If your
 language is not supported in this release and you want to do the translation,
 look at the file @file{empty.ct}. Just fill in the empty lines and send the
-file to me. Maybe it will be included in the next release.
+file to the amigazen project (@ref{Authors address}). Maybe it will be included
+in the next release.
 
 @comment ----------------------------------------------------------------
 
@@ -826,7 +839,7 @@ file to me. Maybe it will be included in the next release.
 @cindex WBStartup directory
 
 Only one program resides in this directory: @code{ToolManager}. This utility
-starts and stops ToolManager 2.1. Most of the time this utility will reside in
+starts and stops ToolManager 2.2. Most of the time this utility will reside in
 the @file{SYS:WBStartup} directory, but it can be used from the Shell too.
 
 @comment ----------------------------------------------------------------
@@ -1118,6 +1131,22 @@ represented by images or gadgets. To start such a tool just click on its image
 or gadget. Of course you can drop some icons on the image or gadget to supply
 arguments for the tool.
 
+In the ToolManager 2.2 preferences editors some of the dock parameters
+described below are shown with clearer labels:
+
+@itemize @minus
+@item @code{Activated} is shown as ``Open at Startup''
+@item @code{Backdrop} is shown as ``Backdrop mode''
+@item @code{Centered} is shown as ``Mouse Relative''
+@item @code{Frontmost} is shown as ``Frontmost Screen''
+@item @code{Menu} is shown as ``Add Menu''
+@item @code{Pattern} is shown as ``Backfill Pattern''
+@item @code{PopUp} is shown as ``Close on Click''
+@item @code{Sticky} is shown as ``Keep Position''
+@item @code{Text} is shown as ``Text only''
+@item @code{Vertical} is shown as ``Vertical Dragbar''
+@end itemize
+
 Each dock object has several parameters. The defaults are set in parentheses:
 
 @table @asis
@@ -1276,6 +1305,17 @@ the main window.
 Most of the gadgets in the editor windows have keyboard shortcuts. They are
 marked with an underscore (@code{_}). Note that if a string gadget is active,
 you must first press the return key before you can use the keyboard shortcuts.
+
+ToolManager 2.2 includes two versions of the preferences editor: the classic
+GadTools editor @file{ToolManager} and the ReAction editor @file{RAToolManager}
+(AmigaOS 3.2 or higher). Both offer the same functions and edit the same
+configuration files, so this chapter describes both.
+
+The configuration is read from and written to
+@file{ENV:ToolManager/toolmanager.prefs} and
+@file{ENVARC:ToolManager/toolmanager.prefs}. If these files do not exist, the
+older file @file{ENV:ToolManager.prefs} is still read. The @code{Save},
+@code{Use} and @code{Test} gadgets also keep the old file up to date.
 
 @menu
 * Main Window Gadgets::
@@ -1972,6 +2012,73 @@ machines!
 @comment ----------------------------------------------------------------
 
 @table @asis
+@item 2.2, Release date 12.2026 (alpha)
+
+
+@itemize @minus
+
+@item New ReAction version of the preferences editor (@file{RAToolManager}) in
+addition to the classic GadTools editor
+
+@item Image objects can use any picture format and Sound objects any sound format
+supported by DataTypes
+
+@item Programs are started through the workbench.library API when V45 or higher
+(AmigaOS 3.2) is available; WBStart-Handler is then no longer needed
+
+@item Multiple Tools AppMenus on the Workbench menu strip when workbench.library V44
+or higher is available
+
+@item Icons are loaded and remapped to the dock screen with icon.library V44 or
+higher (new tag @code{TMOP_Screen})
+
+@item The configuration is stored in @file{ENV:ToolManager/toolmanager.prefs} and
+@file{ENVARC:ToolManager/toolmanager.prefs}; the old file name is still read
+
+@item Dock windows can be hidden and shown again with the Commodities Exchange
+commands Appear and Disappear
+
+@item Clearer labels for the dock parameters, and a dock editor layout that adapts to
+the screen font and fits small screens
+
+@item The preferences editor and the ToolManager starter use @file{requester.class}
+when it is installed
+
+@item New tool TM2Ascii (by Michael Illgner) converts configuration files to text and
+back
+
+@item Fixed Docks crashing with guru 8100 000F when opening icon images
+
+@item Fixed parsing of the configuration file (memory safety, Exec lists) and saving
+of the configuration
+
+@item Fixed memory corruption when using the Test, Save and Use gadgets
+
+@item Fixed several problems when the handler reloads the configuration or shuts down
+
+@item ScreenNotify (@file{screennotify.library}) is not supported by ToolManager 2.2
+and its use is not recommended, because it can cause dead locks. Remove
+@file{screennotify.library} from @file{LIBS:} to switch off the automatic
+opening and closing of docks.
+
+@item Updated documentation and copyright notices
+
+@end itemize
+
+
+@item 2.1b, Release date 13.03.1996
+
+
+@itemize @minus
+
+@item Support for ScreenNotify (@file{screennotify.library}): docks that specify a
+public screen name are opened and closed automatically when that screen is
+opened or closed. This is not supported by ToolManager 2.2 and its use is not
+recommended.
+
+@end itemize
+
+
 @item 2.1, Release date 16.05.1993
 
 
@@ -2247,6 +2354,16 @@ appreciates my work.
 @item All users who sent me a note:
 
 I really enjoyed reading your letters!
+
+@item For ToolManager 2.2 (2026):
+
+The amigazen project, for updating ToolManager to build with the current NDK
+and for the ReAction preferences editor, DataTypes and workbench.library
+support and the bug fixes in this release.
+
+@item For the TM2Ascii tool:
+
+Michael Illgner
 
 @item and all I forgot to mention@dots{}
 @end table

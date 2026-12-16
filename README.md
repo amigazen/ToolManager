@@ -40,13 +40,13 @@ ToolManager is a full-featured program for Workbench and CLI tool management on 
 - **Dock objects:** Backdrop and Sticky flags; configurable layout (columns, font, pattern, pop-up, etc.).
 - **Integration:** ARexx, localization (multiple languages), networking, sound.
 - **Preferences:** Standalone editor with main AppWindow; gadget keyboard shortcuts; tooltypes for the prefs program.
-- **ScreenNotify:** Docks tied to a public screen can auto open when that screen opens and close when it closes (optional screennotify.library).
+- **ScreenNotify:** The 2.1b screennotify.library (auto open/close of docks on public screens) is **not supported** by ToolManager 2.2 and its use is **not recommended**; it can cause deadlocks.
 
 
 ## Requirements
 
 - **OS:** AmigaOS 2.04 or higher. Localization needs OS 2.1+.
-- **Run-time:** A hard disk is recommended for the full distribution. Optional: **L:WBStart-Handler** (e.g. from WBStart 1.2) to start ToolManager at boot from WBStartup. Optional: **screennotify.library** for auto open/close of docks on public screens.
+- **Run-time:** A hard disk is recommended for the full distribution. Optional: **L:WBStart-Handler** (e.g. from WBStart 1.2) to start ToolManager at boot from WBStartup. **screennotify.library** is not supported and its use is not recommended (it can cause deadlocks).
 
 ## Building
 
@@ -57,7 +57,7 @@ ToolManager is built with **SAS/C** and **smake**; the project is set up to buil
 ## Version 2.2 and changelog
 
 - **2.2** (March 2026): workbench.library support to launch Tools on AmigaOS 3.2+.
-- **2.1b** (13 Mar 1996): ScreenNotify support; auto open/close docks when public screens open/close.
+- **2.1b** (13 Mar 1996): ScreenNotify support; auto open/close docks when public screens open/close (not supported by 2.2, not recommended).
 
 See [CHANGELOG.md](CHANGELOG.md) for full version history.
 

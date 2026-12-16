@@ -1,5 +1,5 @@
 
-ToolManager 2.1 dokumentasjon
+ToolManager 2.2 dokumentasjon
 ******************************
 
 
@@ -7,6 +7,13 @@ Opphavsrett og andre rettslige saker
 *************************************
 
    Opphavsrett (C) 1990-93 Stefan Becker
+
+   Opphavsrett (C) 2026 amigazen project
+
+   ToolManager 2.2 (2026) er oppdatert og pakket på nytt av
+amigazen-prosjektet. Stefan Beckers opprinnelige opphavsrett og
+tillatelsesnotiser gjelder fortsatt, og endringene distribueres på samme
+vilkår.
 
    Tillatelse gis til å distribuere intakte kopier av denne manualen
 så fremt opphavsrettnotisen og denne tillatelsesnotisen følger med
@@ -27,9 +34,9 @@ beløpet *må ikke* overstige USD 5 or DEM 5.
    Tillatelse gis til å inkludere pakken i Public-Domain samlinger,
 spesielt Fred Fishs Amiga Disk bibliotek (inkludert CD ROM versjoner).
 Distribusjonsfilen kan lastes opp på Bulletin Board systemer eller FTP
-servere. Hvis du ønsker å distribuere dette programmet, *må* du
-bruke de originale distribusjonsarkivene `ToolManager2_1bin.lha',
-`ToolManager2_1gfx.lha' og `ToolManager2_1src.lha'.
+servere. Hvis du ønsker å distribuere dette programmet, *må* du bruke
+det originale distribusjonsarkivet fra amigazen-prosjektets utgave av
+ToolManager 2.2.
 
    Ingen av disse programmene eller kildekoden (samt deler av den) kan
 bli inkludert eller brukt i kommersielle programmer uten forfatterens
@@ -45,22 +52,23 @@ for *alle* de nevnte formålene.
 Viktige notiser
 ****************
 
-   Velkommen til den vidunderlige ToolManager 2.1 :-)
+   Velkommen til den vidunderlige ToolManager 2.2 :-)
 
    - ToolManager og dets konsepter har forandret seg drastisk (se
      Historie) siden versjon 1.5.
 
-   - Fra og med versjon 2.0 av ToolManager er dette programmet
-     *GiftWare*. Hvis du liker og bruker programmet ofte, bør du sende
-     en liten donasjon for å honorere arbeidet forfatteren har gjort
-     med dette programmet. Jeg foreslår en donasjon på US $10-$20
-     eller 10-20 DM. Ikke send sjekker eller kontanter fra utlandet, da
-     disse ofte koster mer å veksle enn de er verdt.
+   - ToolManager 2.0 og 2.1 ble utgitt som *GiftWare* av den
+     opprinnelige forfatteren, Stefan Becker. Stefan Becker er ikke
+     tilknyttet amigazen-prosjektet og kan ikke lenger nås på adressene
+     som er oppgitt i tidligere versjoner, så vennligst ikke send
+     donasjoner eller post til dem. Feilrapporter og kommentarer om
+     ToolManager 2.2 er velkomne hos amigazen-prosjektet. Se
+     Forfatterens adresse.
 
-     Hvis du ikke sender donasjonen eller ikke har råd, trenger du
-     ikke å føle deg slem for det. Vær bare snill og send meg et
-     kort som sier at du bruker ToolManager. (Jeg liker fan mail :-).
-     Se Forfatterens adresse.
+   - ScreenNotify (`screennotify.library') støttes ikke av ToolManager
+     2.2 og det frarådes å bruke det, fordi det kan føre til dead locks.
+     Fjern `screennotify.library' fra `LIBS:' for å slå av automatisk
+     åpning og lukking av dokker.
 
    - Brukere av ToolManager 1.X/2.0 kan starte med kapitlet for
      hurtiginstallasjon (se Rask installasjon). Noen saker har ikke
@@ -76,7 +84,7 @@ Viktige notiser
    - Førstegangsbrukere bør lese hele manualen for å forstå
      konseptet og formålet til programmet. Start med Introduksjon.
 
-   - ToolManager 2.1 bruker noen av AmigaOS Versjon V38s (og høyere)
+   - ToolManager 2.2 bruker noen av AmigaOS Versjon V38s (og høyere)
      muligheter. Den støtter også nettverksmulighetene i det nye
      AmigaOS'et som forhåpentlig- vis vil være tilgjengelig snart for
      all Amigabrukere. Hvis du fremdeles bruker versjon 2.0 (heretter
@@ -85,35 +93,30 @@ Viktige notiser
      dette dokumentet.
 
 
-Hvor sender du feilrapporter, kommentarer & donasjoner
-*******************************************************
+Hvor sender du feilrapporter og kommentarer
+********************************************
 
-   Forfatteren kan nåes på følgende adresser:
+   Feilrapporter, kommentarer, oversettelser og bidrag til ToolManager
+2.2 er velkomne hos amigazen-prosjektet:
 
-Postadresse:
+GitHub:
+     https://github.com/amigazen/ToolManager/
 
-               Stefan Becker
-               Holsteinstrasse 9
-               D-W-5100 Aachen
-               GERMANY
+Web:
+     http://www.amigazen.com/
 
-     Vennligst bruk følgende adresse etter 1. juli 93:
+E-Mail:
+     toolkit@amigazen.com
 
-
-               Stefan Becker
-               Holsteinstrasse 9
-               D-W-52068 Aachen
-               GERMANY
-
-Internet elektronisk post:
-
-          stefanb@pool.informatik.rwth-aachen.de
+   Den opprinnelige forfatteren, Stefan Becker, er ikke tilknyttet
+amigazen-prosjektet. Post- og e-postadressene som er oppgitt i tidligere
+versjoner av dette dokumentet er ikke lenger gyldige og er fjernet.
 
 
-Rask installasjon av ToolManager 2.1
+Rask installasjon av ToolManager 2.2
 *************************************
 
-   Installasjon av ToolManager 2.1 består av fire deler:
+   Installasjon av ToolManager 2.2 består av fire deler:
 
 `Libs/toolmanager.library' => `LIBS:'
      Dette er hovedprogrammet til ToolManager. Det håndterer alle
@@ -143,6 +146,12 @@ Objekter).
    Distribusjonen inkluderer et eksempel på en konfigurasjonsfil,
 nemlig `TM_Demo.prefs'. Du kan hente den inn i innstillingsprogrammet
 med menyvalget `Hente'.
+
+   ToolManager 2.2 starter programmer via Workbench-API'et når
+workbench.library V45 eller høyere (AmigaOS 3.2) er tilgjengelig. I så
+fall trengs ikke `L/WBStart-Handler'. For AmigaOS 3.2 og høyere følger
+også en ReAction-versjon av innstillingsprogrammet med,
+`Prefs/RAToolManager'.
 
 
 Hva er ToolManager?
@@ -185,7 +194,7 @@ metoden. Se Program.
 Konseptene bak ToolManager
 ***************************
 
-   ToolManager 2.1 bruker en ny objekt-orientert vinkling for å gi et
+   ToolManager 2.2 bruker en ny objekt-orientert vinkling for å gi et
 fleksibelt og ekspanderbart system. Denne vinklingen gjorde det mulig
 å forbedre ToolManager over 1.X versjoner, f.eks.: flere dokkvinduer
 åpne samtidig.
@@ -276,7 +285,7 @@ finne ut mer om div. innstillinger.
 Beskrivelse av alle filene i distribusjonen
 ********************************************
 
-   Den komplette ToolManager 2.1 distribusjonen består av flere
+   Den komplette ToolManager 2.2 distribusjonen består av flere
 kataloger som er forklart nedenfor. Merk at distribusjonen er delt opp
 i tre deler, så du har kanskje ikke alle katalogene.
 
@@ -292,7 +301,7 @@ bibliotekgrensesnitt.
 Prefix `TM_<language>'
      Disse filene inneholder denne filen for det spesifiserte språket.
      Følgende språk er tilgjengelig: Deutsch, English, Français,
-     Norsk, Svenska.
+     Italiano, Norsk.
 
 Postfix `.doc'
      Denne filen inneholder dokumentasjonen i ren ASCII tekst.
@@ -377,6 +386,10 @@ ToolManager klare å starte noen programobjekt med WB (se Program).
 
    Den komplette pakken WBStart 1,2 finnes på Fish disk nr 757.
 
+   ToolManager 2.2 starter programmer via Workbench-API'et når
+workbench.library V45 eller høyere (AmigaOS 3.2) er tilgjengelig. I så
+fall trengs ikke `WBStart-Handler' lenger.
+
 
 Katalogen Libs
 ===============
@@ -414,6 +427,12 @@ Katalogen Prefs
 Kopier begge filene til katalogen `SYS:Prefs'. For nærmere informasjon
 om programmet se Innstillinger.
 
+   To versjoner av innstillingsprogrammet følger med: `ToolManager' er
+den klassiske GadTools-versjonen og `RAToolManager' er en
+ReAction-versjon for AmigaOS 3.2 og høyere. Begge har de samme
+funksjonene og endrer de samme konfigurasjonsfilene, så kopier den du
+foretrekker (eller begge) til `SYS:Prefs'.
+
 
 Katalogen Programmers
 ======================
@@ -441,22 +460,22 @@ tilpasset for forfatterens miljø, så du må kanskje forandre dem.
 Katalogen Source
 =================
 
-   Denne katalogen inneholder komplett kildekode til ToolManager 2.1 og
+   Denne katalogen inneholder komplett kildekode til ToolManager 2.2 og
 dets verktøy. Hvert program har sin egen underkatalog. Forfatteren gir
 denne kildekoden som et eksempel for programmering under OS 2.x/3.0.
 
    `locale' underkatalogen er av interesse for oversettere. Hvis ditt
-språk ikke er understøttet i denne versjonen og du ønkser å
-oversette, ta en titt på filen `empty.ct'. Bare fyll inn de tomme
-linjene og send filen til meg. Kanskje blir den inkludert i den neste
-versjonen.
+språk ikke er understøttet i denne versjonen og du ønkser å oversette,
+ta en titt på filen `empty.ct'. Bare fyll inn de tomme linjene og send
+filen til amigazen-prosjektet (Forfatterens adresse). Kanskje blir den
+inkludert i den neste versjonen.
 
 
 Katalogen WBStartup
 ====================
 
    Det er bare et program i denne katalogen: `ToolManager'. Dette
-verktøyet starter og stopper ToolManager 2.1. For det meste av tiden
+verktøyet starter og stopper ToolManager 2.2. For det meste av tiden
 vil denne filen holde til i `SYS:WBStartup' katalogen, men den kan
 brukes fra Shell også.
 
@@ -666,6 +685,20 @@ starte et slikt verktøy er det bare å trykke på bildet eller
 trykk-knappen. Du kan selvsagt også slippe ikoner på bildet eller
 trykk-knappen for å bruke dem som argumenter til  verktøyet.
 
+   I innstillingsprogrammene til ToolManager 2.2 vises noen av
+dokkparametrene som er beskrevet nedenfor med tydeligere navn:
+
+   - `Aktivisert' vises som "Åpne ved oppstart"
+   - `I bakgrunnen' vises som "Backdrop-modus"
+   - `Sentrert' vises som "Musrelativ"
+   - `Fremst' vises som "Fremste skjerm"
+   - `Meny' vises som "Legg til meny"
+   - `Mønster' vises som "Bakgrunnsmønster"
+   - `Autosteng' vises som "Lukk ved klikk"
+   - `Fast plass' vises som "Behold posisjon"
+   - `Tekst' vises som "Kun tekst"
+   - `Loddrett' vises som "Loddrett dra-list"
+
    Hver dokk har flere parametre. Standardverdiene vises i parantes:
 
 `Aktivisert' (Ja)
@@ -806,6 +839,18 @@ tastaturet ved å trykke en bestemt "kortvalgstast". Denne tasten er
 underlinjert (`_'). Merk at hvis du holder på å skrive inn en
 tekststreng, må du først trykke tasten RETURN før du kan bruke
 kortvalgstaster.
+
+   ToolManager 2.2 inneholder to versjoner av innstillingsprogrammet:
+den klassiske GadTools-versjonen `ToolManager' og ReAction-versjonen
+`RAToolManager' (AmigaOS 3.2 eller høyere). Begge har de samme
+funksjonene og endrer de samme konfigurasjonsfilene, så dette kapitlet
+beskriver begge.
+
+   Konfigurasjonen leses fra og skrives til
+`ENV:ToolManager/toolmanager.prefs' og
+`ENVARC:ToolManager/toolmanager.prefs'. Hvis disse filene ikke finnes,
+leses fortsatt den eldre filen `ENV:ToolManager.prefs'. Knappene for
+lagring, bruk og testing holder også den gamle filen oppdatert.
 
 
 Knappene i hovedvinduet
@@ -1322,6 +1367,65 @@ ToolManagers historie
 
    På ordre fra Stefan Becker skal dette kapitlet ikke oversettes!
 
+2.2, Release date 12.2026 (alpha)
+        - New ReAction version of the preferences editor
+          (`RAToolManager') in addition to the classic GadTools editor
+
+        - Image objects can use any picture format and Sound objects any
+          sound format supported by DataTypes
+
+        - Programs are started through the workbench.library API when
+          V45 or higher (AmigaOS 3.2) is available; WBStart-Handler is
+          then no longer needed
+
+        - Multiple Tools AppMenus on the Workbench menu strip when
+          workbench.library V44 or higher is available
+
+        - Icons are loaded and remapped to the dock screen with
+          icon.library V44 or higher (new tag `TMOP_Screen')
+
+        - The configuration is stored in
+          `ENV:ToolManager/toolmanager.prefs' and
+          `ENVARC:ToolManager/toolmanager.prefs'; the old file name is
+          still read
+
+        - Dock windows can be hidden and shown again with the
+          Commodities Exchange commands Appear and Disappear
+
+        - Clearer labels for the dock parameters, and a dock editor
+          layout that adapts to the screen font and fits small screens
+
+        - The preferences editor and the ToolManager starter use
+          `requester.class' when it is installed
+
+        - New tool TM2Ascii (by Michael Illgner) converts configuration
+          files to text and back
+
+        - Fixed Docks crashing with guru 8100 000F when opening icon
+          images
+
+        - Fixed parsing of the configuration file (memory safety, Exec
+          lists) and saving of the configuration
+
+        - Fixed memory corruption when using the Test, Save and Use
+          gadgets
+
+        - Fixed several problems when the handler reloads the
+          configuration or shuts down
+
+        - ScreenNotify (`screennotify.library') støttes ikke av
+          ToolManager 2.2 og det frarådes å bruke det, fordi det kan
+          føre til dead locks. Fjern `screennotify.library' fra `LIBS:'
+          for å slå av automatisk åpning og lukking av dokker.
+
+        - Updated documentation and copyright notices
+
+2.1b, Release date 13.03.1996
+        - Support for ScreenNotify (`screennotify.library'): docks that
+          specify a public screen name are opened and closed
+          automatically when that screen is opened or closed. This is not
+          supported by ToolManager 2.2 and its use is not recommended.
+
 2.1, Release date 16.05.1993
         - New Exec object types: Dock, Hot Key, Network
 
@@ -1423,6 +1527,14 @@ Alle brukerne som sendte meg penger:
 Alle brukerne som sendte meg et brev:
      Jeg likte virkelig brevene deres!
 
+For ToolManager 2.2 (2026):
+     amigazen-prosjektet, for tilpasningen av ToolManager til dagens
+     NDK, ReAction-innstillingsprogrammet, støtten for DataTypes og
+     workbench.library og feilrettingene i denne versjonen.
+
+For verktøyet TM2Ascii:
+     Michael Illgner
+
 og alle dem jeg glemte å nevne...
 
 Indeks
@@ -1449,7 +1561,6 @@ Indeks
  Docs-katalogen                         Docs
  Dokkobjekter                           Dokk
  Dokumentasjon                          Docs
- Donasjoner                             Forfatterens adresse
  E-Mail                                 Forfatterens adresse
  Eksempel                               Opplaering
  Eksempler på bilder                   Graphics
@@ -1490,7 +1601,6 @@ Indeks
  Opplæring                             Opplaering
  Oversettelser                          Locale
  Oversettere                            Source
- Postadresse                            Forfatterens adresse
  Prefs-katalogen                        Prefs
  Programkonsepter                       Konsepter
  Programmers-katalogen                  Programmers

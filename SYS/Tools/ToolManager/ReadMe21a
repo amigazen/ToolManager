@@ -1,5 +1,12 @@
 ToolManager 2.1a                                               26.03.1995
 
+NOTE FOR ToolManager 2.2: This file is kept for historical reasons.
+      ScreenNotify (screennotify.library), described below, is NOT
+      SUPPORTED by ToolManager 2.2 and its use is NOT RECOMMENDED,
+      because it can cause dead locks. Do not install
+      screennotify.library, and remove it from LIBS: if it is already
+      installed.
+
 
 I. DISCLAIMER
 -------------
@@ -112,7 +119,7 @@ If you already use ToolManager 2.1 then copy the following files  to  the
 appropriate directories:
 
     libs/toolmanager.library    ->  LIBS:
-    libs/screennotify.library   ->  LIBS:
+    libs/screennotify.library   ->  LIBS:   (NOT RECOMMENDED, see above)
     l/WBStart-Handler           ->  L:
 
 If you never have used ToolManager before then you have  to  install  the
@@ -121,6 +128,8 @@ release 2.1 first. It may be found on Fish Disks/CDROMs or on AmiNet.
 
 IV. Warnings
 ------------
+
+ScreenNotify is not supported by ToolManager 2.2. DO NOT USE IT.
 
 ToolManager in conjunction with ScreenNotify will cause dead locks  under
 certain conditions. When a dead lock occurs  you  can't  move  the  mouse
@@ -141,18 +150,13 @@ fixed in future MUI versions.
 V. Other information
 --------------------
 
-NOTE: I have moved to another city since the last release of ToolManager.
-      Please DO NOT use the old addresses anymore or your mails  may  get
-      lost!
+NOTE: The e-mail and postal addresses of the author given in the original
+      release of this file are no longer valid and have been removed.
+      Please DO NOT send mail to them.
 
-Authors EMail address:
+ToolManager 2.2 (2026) was updated and repackaged by the amigazen project.
+Bug reports and comments are welcome at:
 
-    stefanb@yello.ping.de
-
-Authors postal address:
-
-            Stefan Becker
-            Verkehrstrasse 11
-    D-44809 Bochum
-            GERMANY
-
+    GitHub: https://github.com/amigazen/ToolManager/
+    Web:    http://www.amigazen.com/
+    E-Mail: toolkit@amigazen.com

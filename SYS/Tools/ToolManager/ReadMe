@@ -5,14 +5,16 @@ TITLE
 
 VERSION
 
-   2.1
+   2.2 (alpha)
 
 AUTHOR
 
-   Stefan Becker
+   Stefan Becker (original author, 1990-1996)
+   amigazen project (updates and packaging, 2026)
 
-   E-Mail: stefanb@pool.informatik.rwth-aachen.de
-           stefanb@yello.adsp.sub.org
+   GitHub: https://github.com/amigazen/ToolManager/
+   Web:    http://www.amigazen.com/
+   E-Mail: toolkit@amigazen.com
 
 DESCRIPTION
 
@@ -27,43 +29,78 @@ DESCRIPTION
 
 NEW FEATURES
 
-   Changes since version 2.0:
+   Changes since version 2.1b:
 
-   - New Exec object types: Dock, Hot Key, Network
-   - New Dock object flags: Backdrop, Sticky
-   - New object type: Access
-   - Network support
-   - Editor main window is now an AppWindow
-   - Gadget keyboard shortcuts in the preferences editor
-   - New tooltypes for the preferences editor
-   - Several bug fixes
-   - Enhanced documentation
+   - New ReAction version of the preferences editor (RAToolManager) in
+     addition to the classic GadTools editor
+   - Image objects can use any picture format and Sound objects any sound
+     format supported by DataTypes
+   - Programs are started through the workbench.library API when V45 or
+     higher (AmigaOS 3.2) is available; WBStart-Handler is then no longer
+     needed
+   - Multiple Tools AppMenus on the Workbench menu strip when
+     workbench.library V44 or higher is available
+   - Icons are loaded and remapped to the dock screen with icon.library V44
+     or higher
+   - The configuration is stored in ENV:ToolManager/toolmanager.prefs and
+     ENVARC:ToolManager/toolmanager.prefs; the old file name is still read
+   - Dock windows can be hidden and shown again with the Commodities
+     Exchange commands Appear and Disappear
+   - Clearer labels for the dock parameters, and a dock editor layout that
+     adapts to the screen font and fits small screens
+   - The preferences editor and the ToolManager starter use requester.class
+     when it is installed
+   - New tool TM2Ascii (by Michael Illgner) converts configuration files to
+     text and back
+   - Fixed Docks crashing with guru 8100 000F when opening icon images
+   - Fixed parsing of the configuration file (memory safety, Exec lists) and
+     saving of the configuration
+   - Fixed memory corruption when using the Test, Save and Use gadgets
+   - Fixed several problems when the handler reloads the configuration or
+     shuts down
+   - Updated documentation and copyright notices
+
+   See the file CHANGELOG.md in the source repository for the full list.
 
 SPECIAL REQUIREMENTS
 
    Needs OS 2.04 or higher.
    Localization requires OS 2.1 or higher.
+   Starting programs through the Workbench API requires workbench.library
+   V45 or higher (AmigaOS 3.2); multiple Tools AppMenus require V44.
+   The ReAction preferences editor requires AmigaOS 3.2 or higher.
    Harddisk is recommended for unpacking the complete distribution.
 
-HOST NAMES
+WHERE TO GET IT
 
-   amiga.physik.unizh.ch  [130.60.80.80]     /pub/aminet/os20/utils
-   ftp.dfv.rwth-aachen.de [137.226.4.105???] /pub/amiga/utilities
+   https://github.com/amigazen/ToolManager/
 
-   and of course all AmiNet mirrors...
+SCREENNOTIFY
 
-FILE NAMES
+   ScreenNotify (screennotify.library), which ToolManager 2.1b used to open
+   and close docks automatically when public screens are opened and closed,
+   is NOT SUPPORTED by ToolManager 2.2 and its use is NOT RECOMMENDED,
+   because it can cause dead locks. Do not install screennotify.library, and
+   remove it from LIBS: if it is already installed.
 
-   ToolManager2_1bin.lha - Binaries and Documentation (ASCII, AmigaGuide, TeX)
-   ToolManager2_1gfx.lha - Anims, Brushes and Icons
-   ToolManager2_1src.lha - Source code and Programmer support files
+CREDITS
+
+   The original ToolManager is (c) 1990-93 Stefan Becker. The credits of the
+   original release are kept in the documentation (see Docs). TM2Ascii is by
+   Michael Illgner. Updates and packaging for 2.2 are (c) 2026 amigazen
+   project.
 
 PRICE
 
-   ToolManager 2.1 is GiftWare. Recommended donation is US $10-$20 or
-   10-20DM.
+   ToolManager 2.0 and 2.1 were released as GiftWare by the original author.
+   Stefan Becker is not affiliated with the amigazen project and can no
+   longer be reached at the addresses given in earlier releases, so please do
+   not send donations or mail to them.
 
 DISTRIBUTABILITY
 
-   Freely Distributable, (c) 1990-93 Stefan Becker
+   Freely Distributable, (c) 1990-93 Stefan Becker, (c) 2026 amigazen project
+   The original copyright and permission notices of Stefan Becker remain in
+   force, and the changes are distributed under the same terms. See the
+   documentation for details.
 

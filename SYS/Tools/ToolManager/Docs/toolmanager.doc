@@ -1,5 +1,7 @@
 TABLE OF CONTENTS
 
+toolmanager.library/--background--
+toolmanager.library/--objects--
 toolmanager.library/AllocTMHandle
 toolmanager.library/ChangeTMObjectTagList
 toolmanager.library/CreateTMObjectTagList
@@ -7,7 +9,69 @@ toolmanager.library/DeleteTMObject
 toolmanager.library/FreeTMHandle
 toolmanager.library/QuitToolManager
 
-toolmanager.library/AllocTMHandle            toolmanager.library/AllocTMHandle
+toolmanager.library/--background--          toolmanager.library/--background--
+
+   PURPOSE
+        toolmanager.library is the programmer interface to the ToolManager
+        handler. Applications open the library, allocate a handle, and
+        create, change or delete named objects (exec programs, images,
+        sounds, menus, icons, docks and access lists). The handler owns
+        the global configuration loaded from ENV:ToolManager/ and mirrors
+        the same object model for commodities, Workbench AppMenus and
+        AppIcons.
+
+   LIBRARY
+        Name:    toolmanager.library
+        Include: <libraries/toolmanager.h>
+        Proto:   <proto/toolmanager.h>
+        FD:      toolmanager_lib.fd, toolmanager_lib.sfd
+
+        Open the library with at least version TMLIBVERSION (see the
+        include file). The ToolManager handler process must be running
+        (normally it is started from WBStartup). Most functions
+        communicate with that process by message passing and block
+        until the request has been handled. If the handler is not
+        running, AllocTMHandle() fails.
+
+   COPYRIGHT
+        Original ToolManager (c) 1990-1993 Stefan Becker.
+        Updates (c) 2026 amigazen project.
+
+   SEE ALSO
+        <libraries/toolmanager.h>, the ToolManager documentation
+
+toolmanager.library/--objects--                toolmanager.library/--objects--
+
+   OBJECT MODEL
+        Every object has a name which must be unique within a handle.
+        Derived objects (menus, icons, docks and access lists) refer to
+        other objects (exec, image and sound objects) by name. Changing
+        or deleting a named object updates all derived objects which
+        link to it.
+
+        The object types are (type argument of CreateTMObjectTagList()):
+
+          TMOBJTYPE_EXEC    runnable program or action (CLI, WB, ARexx,
+                            dock, hot key, network or hook)
+          TMOBJTYPE_IMAGE   image file or in-memory image data
+          TMOBJTYPE_SOUND   ARexx command and port of a sound player
+          TMOBJTYPE_MENU    Workbench Tools menu (AppMenu) item
+          TMOBJTYPE_ICON    Workbench AppIcon
+          TMOBJTYPE_DOCK    dock window of tools
+          TMOBJTYPE_ACCESS  network access list entry
+
+        See the Objects chapter of the ToolManager documentation for a
+        detailed explanation of the object types and their parameters.
+
+   TAG LIFETIME
+        Every data item which is referenced by a pointer in a TagItem is
+        NOT copied. It must therefore stay valid for the lifetime of the
+        object, or until ChangeTMObjectTagList() replaces it.
+
+   SEE ALSO
+        CreateTMObjectTagList(), <libraries/toolmanager.h>
+
+toolmanager.library/AllocTMHandle            toolmanager.library/AllocTMHandle
 
    NAME
         AllocTMHandle -- Allocate a ToolManager handle
@@ -21,16 +85,18 @@ toolmanager.library/QuitToolManager
    FUNCTION
         Allocates a ToolManager handle, a private data structure. All
         ToolManager objects will be attached to a handle. The library
-        function use the handle to access the objects.
+        functions use the handle to access the objects.
 
    RESULTS
-        handle - pointer to the new allocated handle or NULL.
+        handle - pointer to the new allocated handle or NULL. The call
+                 fails if the ToolManager handler is not running or if
+                 memory is exhausted.
 
    SEE ALSO
         FreeTMHandle()
 
-toolmanager.library/ChangeTMObjectTagList toolmanager.library/ChangeTMObjectTagList
-toolmanager.library/ChangeTMObjectTags   toolmanager.library/ChangeTMObjectTags
+toolmanager.library/ChangeTMObjectTagList toolmanager.library/ChangeTMObjectTagList
+toolmanager.library/ChangeTMObjectTags  toolmanager.library/ChangeTMObjectTags
 
    NAME
         ChangeTMObjectTagList -- Change the properties of a ToolManager object
@@ -58,16 +124,17 @@ toolmanager.library/ChangeTMObjectTags   toolmanager.library/ChangeTMObjectTags
                See CreateTMObjectTagList() for a list of all available tags.
 
    RESULTS
-        success - TRUE if properties were changed, otherwise FALSE.
+        success - TRUE if properties were changed, otherwise FALSE. FALSE is
+                  also returned if handle or object is NULL.
 
    NOTE
         Currently objects of the type TMOBJTYPE_IMAGE can't be changed.
 
    SEE ALSO
-        CreateTMObjectTagList()
+        CreateTMObjectTagList(), DeleteTMObject()
 
-toolmanager.library/CreateTMObjectTagList toolmanager.library/CreateTMObjectTagList
-toolmanager.library/CreateTMObjTags         toolmanager.library/CreateTMObjTags
+toolmanager.library/CreateTMObjectTagList toolmanager.library/CreateTMObjectTagList
+toolmanager.library/CreateTMObjectTags  toolmanager.library/CreateTMObjectTags
 
    NAME
         CreateTMObjectTagList -- Create a ToolManager object
@@ -87,18 +154,21 @@ toolmanager.library/CreateTMObjTags         toolmanager.library/CreateTMObjTags
         will be set according to the supplied tags. The new object will be
         attached to the ToolManager handle.
 
-        The following tags are currently supported, see Object.doc for
-        detailed description.
+        The following tags are currently supported, see the Objects chapter
+        of the ToolManager documentation for a detailed description of the
+        parameters.
 
         NOTE: Every data item referenced by a pointer will NOT BE COPIED! It
               must therefore exist for the lifetime of the object!
 
          Object type: TMOBJTYPE_EXEC
 
-           - TMOP_Arguments  (BOOL)
+           - TMOP_Arguments  (BOOL)    Hand over arguments to the program.
            - TMOP_Command    type depending on TMOP_ExecType
-           - TMOP_CurrentDir (char *)
-           - TMOP_Delay      (LONG)
+           - TMOP_CurrentDir (char *)  Current directory of the program.
+           - TMOP_Delay      (LONG)    Seconds to wait before the program is
+                                       started. A negative value starts the
+                                       program every -Delay seconds.
            - TMOP_ExecType   (ULONG)
 
               One of:
@@ -106,9 +176,11 @@ toolmanager.library/CreateTMObjTags         toolmanager.library/CreateTMObjTags
                - TMET_CLI     TMOP_Command contains a pointer to string
                - TMET_WB                       "
                - TMET_ARexx                    "
-               - TMET_Dock                     "
-               - TMET_HotKey                   "
-               - TMET_Network                  "
+               - TMET_Dock    The string is the name of a dock object which
+                              will be opened/closed.
+               - TMET_HotKey  The string is a Commodities Input Description
+                              String.
+               - TMET_Network The string is described as object@machine.
                - TMET_Hook    TMOP_Command contains a pointer to a Hook
                               structure (see utility/hooks.h). When the exec
                               object is activated, ToolManager will call
@@ -124,17 +196,22 @@ toolmanager.library/CreateTMObjTags         toolmanager.library/CreateTMObjTags
                               and MUST NOT MODIFY ANYTHING in the tasks
                               context!!!!!
 
-           - TMOP_HotKey     (char *)
-           - TMOP_Output     (char *)
-           - TMOP_Path       (char *)
-           - TMOP_Priority   (LONG)
-           - TMOP_PubScreen  (char *)
-           - TMOP_Stack      (ULONG)
-           - TMOP_ToFront    (BOOL)
+           - TMOP_HotKey     (char *)  Commodities Input Description String.
+           - TMOP_Output     (char *)  Output file (CLI programs).
+           - TMOP_Path       (char *)  Command search path, directories
+                                       separated by ";" (CLI programs).
+           - TMOP_Priority   (LONG)    Priority of the new process.
+           - TMOP_PubScreen  (char *)  Public screen to move to front. Only
+                                       used together with TMOP_ToFront.
+           - TMOP_Stack      (ULONG)   Stack size of the new process.
+           - TMOP_ToFront    (BOOL)    Move the public screen to front before
+                                       the program is started.
 
          Object type: TMOBJTYPE_IMAGE
 
-           - TMOP_File       (char *)
+           - TMOP_File       (char *)  Name of an image file: IFF ILBM or ANIM,
+                                       an icon, or any picture format
+                                       supported by DataTypes.
            - TMOP_Data       (struct TMImageData *)
                                        Pointer to a list of images. All images
                                        MUST be if the same size. Will be
@@ -142,6 +219,10 @@ toolmanager.library/CreateTMObjTags         toolmanager.library/CreateTMObjTags
                                        Look into <libraries/toolmanager.h> for
                                        detailed description of the data
                                        structure
+           - TMOP_Screen     (struct Screen *)
+                                       Screen to which the image colors are
+                                       remapped when an icon is loaded with
+                                       icon.library V44 or higher. Optional.
 
          Object type: TMOBJTYPE_SOUND
 
@@ -151,36 +232,76 @@ toolmanager.library/CreateTMObjTags         toolmanager.library/CreateTMObjTags
 
          Object type: TMOBJTYPE_MENU
 
-           - TMOP_Exec       (char *)
-           - TMOP_Sound      (char *)
+           - TMOP_Exec       (char *)  Name of the exec object to activate.
+           - TMOP_Sound      (char *)  Name of the sound object to activate.
+           - TMOP_MenuTitle  (char *)  Title of the Workbench menu to which
+                                       the item is added. NULL means the
+                                       Tools menu.
+           - TMOP_ParentKey  (ULONG)   Key of the submenu parent item, as
+                                       returned by TMOP_SubmenuKeyPtr. 0 means
+                                       the item is a top level item.
+           - TMOP_IsSubmenuParent (BOOL)
+                                       The item gets sub-items. The key to
+                                       use as TMOP_ParentKey for them is
+                                       returned via TMOP_SubmenuKeyPtr.
+           - TMOP_IsSeparator (BOOL)   The item is a separator bar. No exec
+                                       or sound object is used.
+           - TMOP_CommandKey (char *)  Menu shortcut key string, only the
+                                       first character is used. Needs
+                                       workbench.library V44 or higher.
+           - TMOP_SubmenuKeyPtr (ULONG *)
+                                       Receives the key of the new submenu
+                                       parent when TMOP_IsSubmenuParent is
+                                       TRUE.
 
          Object type: TMOBJTYPE_ICON
 
-           - TMOP_Exec       (char *)
-           - TMOP_Image      (char *)
+           - TMOP_Exec       (char *)  Name of the exec object to activate.
+           - TMOP_Image      (char *)  Name of the image object.
            - TMOP_LeftEdge   (LONG)
-           - TMOP_ShowName   (BOOL)
-           - TMOP_Sound      (char *)
+           - TMOP_ShowName   (BOOL)    Use the object name as name of the
+                                       application icon.
+           - TMOP_Sound      (char *)  Name of the sound object to activate.
            - TMOP_TopEdge    (LONG)
 
          Object type: TMOBJTYPE_DOCK
 
-           - TMOP_Activated  (BOOL)
-           - TMOP_Centered   (BOOL)
-           - TMOP_Columns    (ULONG)
+           - TMOP_Activated  (BOOL)    The dock window is active (open).
+           - TMOP_Backdrop   (BOOL)    The dock window goes to the back
+                                       immediately after opening.
+           - TMOP_Centered   (BOOL)    Center the window to the mouse position
+                                       when it opens. TMOP_LeftEdge and
+                                       TMOP_TopEdge are ignored then.
+           - TMOP_Columns    (ULONG)   Number of tool columns.
            - TMOP_Font       (struct TextAttr *)
-           - TMOP_FrontMost  (BOOL)
-           - TMOP_HotKey     (char *)
+                                       Font of the button gadgets, used
+                                       with TMOP_Text.
+           - TMOP_FrontMost  (BOOL)    Always open on the frontmost public
+                                       screen. TMOP_PubScreen is ignored then.
+           - TMOP_HotKey     (char *)  Hot key which opens/closes the dock.
            - TMOP_LeftEdge   (LONG)
-           - TMOP_Menu       (BOOL)
-           - TMOP_Pattern    (BOOL)
-           - TMOP_PopUp      (BOOL)
-           - TMOP_PubScreen  (char *)
-           - TMOP_Text       (BOOL)
-           - TMOP_Title      (char *)
-           - TMOP_Tools      (char **) can be specified several times.
+           - TMOP_Menu       (BOOL)    Add a small menu with the items Close
+                                       Dock and Quit TM.
+           - TMOP_Pattern    (BOOL)    Fill the border around smaller images
+                                       with a pattern.
+           - TMOP_PopUp      (BOOL)    Close the dock automatically after a
+                                       tool was selected.
+           - TMOP_PubScreen  (char *)  Public screen for the dock window.
+           - TMOP_Sticky     (BOOL)    Always open at the same position
+                                       instead of the last position.
+           - TMOP_Text       (BOOL)    Use button gadgets instead of images.
+           - TMOP_Title      (char *)  Window title. Without a title the
+                                       window has only a dragbar and no
+                                       border.
+           - TMOP_Tool       (char **) Pointer to an array of three string
+                                       pointers: the names of the exec object
+                                       [0], the image object [1] and the
+                                       sound object [2] of the tool. Each
+                                       entry may be NULL. Can be specified
+                                       several times, one tool per tag.
            - TMOP_TopEdge    (LONG)
-           - TMOP_Vertical   (BOOL)
+           - TMOP_Vertical   (BOOL)    Vertical dragbar, used if the window
+                                       has no title.
 
          Object type: TMOBJTYPE_ACCESS
 
@@ -191,9 +312,9 @@ toolmanager.library/CreateTMObjTags         toolmanager.library/CreateTMObjTags
         name - pointer to a string which contains the name of the new object.
         type - type of the new object. Must be one of the following:
 
-                TMOBJTYPE_EXEC   (see Object.doc for an detailed explanation
-                TMOBJTYPE_IMAGE   of the object types)
-                TMOBJTYPE_SOUND
+                TMOBJTYPE_EXEC   (see the Objects chapter of the ToolManager
+                TMOBJTYPE_IMAGE   documentation for a detailed explanation of
+                TMOBJTYPE_SOUND   the object types)
                 TMOBJTYPE_MENU
                 TMOBJTYPE_ICON
                 TMOBJTYPE_DOCK
@@ -204,15 +325,17 @@ toolmanager.library/CreateTMObjTags         toolmanager.library/CreateTMObjTags
                      non-functional when used with the toolmanager.library.
 
         tags - list of TagItems, which describe the properties of the new
-               object.
+               object. The list is terminated by TAG_DONE.
 
    RESULTS
-        success - TRUE if object could be created, otherwise FALSE.
+        success - TRUE if object could be created, otherwise FALSE. FALSE is
+                  also returned if handle or name is NULL or type is not one
+                  of the types above.
 
    SEE ALSO
-        DeleteTMObject()
+        DeleteTMObject(), ChangeTMObjectTagList(), <libraries/toolmanager.h>
 
-toolmanager.library/DeleteTMObject          toolmanager.library/DeleteTMObject
+toolmanager.library/DeleteTMObject          toolmanager.library/DeleteTMObject
 
    NAME
         DeleteTMObject -- Delete a ToolManager object
@@ -233,12 +356,13 @@ toolmanager.library/CreateTMObjTags         toolmanager.library/CreateTMObjTags
                  This object must be attached to the handle.
 
    RESULTS
-        success - TRUE if object was deleted, otherwise FALSE.
+        success - TRUE if object was deleted, otherwise FALSE. FALSE is also
+                  returned if handle or object is NULL.
 
    SEE ALSO
         CreateTMObjectTagList()
 
-toolmanager.library/FreeTMHandle              toolmanager.library/FreeTMHandle
+toolmanager.library/FreeTMHandle              toolmanager.library/FreeTMHandle
 
    NAME
         FreeTMHandle -- Free a ToolManager handle
@@ -253,12 +377,13 @@ toolmanager.library/CreateTMObjTags         toolmanager.library/CreateTMObjTags
         Frees a ToolManager handle and deletes all attached objects.
 
    INPUT
-        handle - pointer to the ToolManager handle.
+        handle - pointer to the ToolManager handle. Must be a handle
+                 returned by AllocTMHandle(); NULL is NOT allowed.
 
    SEE ALSO
         AllocTMHandle()
 
-toolmanager.library/QuitToolManager        toolmanager.library/QuitToolManager
+toolmanager.library/QuitToolManager        toolmanager.library/QuitToolManager
 
    NAME
         QuitToolManager -- Send quit signal to ToolManager process
@@ -272,4 +397,9 @@ toolmanager.library/CreateTMObjTags         toolmanager.library/CreateTMObjTags
         Sends quit signal to the ToolManager handler process. The process
         will try to exit as soon as possible.
 
-
+        The call also works when the library open count is already zero,
+        which is normal after the WBStartup starter has closed the library:
+        the handler process is woken up in any case.
+
+   SEE ALSO
+        The ToolManager starter in SYS:WBStartup
