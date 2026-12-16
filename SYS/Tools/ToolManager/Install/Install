@@ -1,9 +1,9 @@
 /*
- * Install V2.1
+ * Install V2.2
  *
  * ToolManager install script
  *
- * (c) 1990-1993 Stefan Becker
+ * (c) 1990-1993 Stefan Becker, (c) 2026 amigazen project
  */
 
 /* Main routine */
@@ -131,7 +131,7 @@ RETURN LEFT(answer, 1);
 SetDeutsch:
 
 Strings.Yes              = "J";
-Strings.InstallProgram   = "ToolManager 2.1 installieren? [J/N] ";
+Strings.InstallProgram   = "ToolManager 2.2 installieren? [J/N] ";
 Strings.InstallLocale    = "Übersetzungsdatei installieren? [J/N] ";
 Strings.InstallDemo      = "Beispielkonfiguration installieren? [J/N] ";
 Strings.InstallCompleted = "Installation beendet";
@@ -147,7 +147,7 @@ Strings.DefaultLanguage  = "Benutze Englisch...";
 Strings.QuitTM1X         = "Bitte stoppen sie den momentan aktiven ToolManager! <RETURN>";
 Strings.QuitTM2X         = "Sende Ende-Signal zum momentan aktiven ToolManager...";
 Strings.InstallConfig    = "Installiere Beispielkonfiguration...";
-Strings.StartToolManager = "Starte ToolManager 2.1...";
+Strings.StartToolManager = "Starte ToolManager 2.2...";
 Strings.StartPrefs       = "Starte Voreinsteller...";
 
 RETURN;
@@ -156,7 +156,7 @@ RETURN;
 SetEnglish:
 
 Strings.Yes              = "Y";
-Strings.InstallProgram   = "Install ToolManager 2.1? [Y/N] ";
+Strings.InstallProgram   = "Install ToolManager 2.2? [Y/N] ";
 Strings.InstallLocale    = "Install language file? [Y/N] ";
 Strings.InstallDemo      = "Install demo configuration? [Y/N] ";
 Strings.InstallCompleted = "Installation complete...";
@@ -172,7 +172,7 @@ Strings.DefaultLanguage  = "Using english catalog...";
 Strings.QuitTM1X         = "Please quit the currently active ToolManager! <RETURN>";
 Strings.QuitTM2X         = "Sending quit signal to currently active ToolManager...";
 Strings.InstallConfig    = "Installing demo configuration...";
-Strings.StartToolManager = "Starting ToolManager 2.1...";
+Strings.StartToolManager = "Starting ToolManager 2.2...";
 Strings.StartPrefs       = "Starting preferences editor...";
 
 RETURN;
@@ -181,7 +181,7 @@ RETURN;
 SetFrancais:
 
 Strings.Yes              = "O";
-Strings.InstallProgram   = "Installation de ToolManager 2.1? [O/N] ";
+Strings.InstallProgram   = "Installation de ToolManager 2.2? [O/N] ";
 Strings.InstallLocale    = "Installation pour la locale ? [O/N] ";
 Strings.InstallDemo      = "Installation de la configuration démo ? [O/N] ";
 Strings.InstallCompleted = "Installation achevée...";
@@ -197,7 +197,7 @@ Strings.DefaultLanguage  = "Utilisation du catalogue anglais...";
 Strings.QuitTM1X         = "SVP quitter le ToolManager actuellement actif ! <RETOUR>";
 Strings.QuitTM2X         = "Envoi du signal quit au ToolManager actif...";
 Strings.InstallConfig    = "Installation de la configuration démo...";
-Strings.StartToolManager = "Lancement de ToolManager 2.1...";
+Strings.StartToolManager = "Lancement de ToolManager 2.2...";
 Strings.StartPrefs       = "Lancement de l'éditeur de préférences...";
 
 RETURN;
@@ -206,7 +206,7 @@ RETURN;
 SetItaliano:
 
 Strings.Yes              = "S";
-Strings.InstallProgram   = "Installare ToolManager 2.1? [S/N] ";
+Strings.InstallProgram   = "Installare ToolManager 2.2? [S/N] ";
 Strings.InstallLocale    = "Installare file di traduzione? [S/N] ";
 Strings.InstallDemo      = "Installare configurazione di esempio? [S/N] ";
 Strings.InstallCompleted = "Fine Installazione";
@@ -222,7 +222,7 @@ Strings.DefaultLanguage  = "Utilizza inglese...";
 Strings.QuitTM1X         = "Prego terminate ToolManager attualmente attivo! <RETURN>";
 Strings.QuitTM2X         = "Invio segnale di file a ToolManager attualmente attivo...";
 Strings.InstallConfig    = "Installazione configurazione di esempio...";
-Strings.StartToolManager = "Lancia ToolManager 2.1...";
+Strings.StartToolManager = "Lancia ToolManager 2.2...";
 Strings.StartPrefs       = "Lancia Editor Preferenze...";
 
 RETURN;
@@ -231,7 +231,7 @@ RETURN;
 SetNederlands:
 
 Strings.Yes              = "J";
-Strings.InstallProgram   = "ToolManager 2.1 installeren? [J/N] ";
+Strings.InstallProgram   = "ToolManager 2.2 installeren? [J/N] ";
 Strings.InstallLocale    = "Taal bestand installeren [J/N] ";
 Strings.InstallDemo      = "Demonstratie instellingen installeren? [J/N] ";
 Strings.InstallCompleted = "Installatie klaar...";
@@ -247,7 +247,7 @@ Strings.DefaultLanguage  = "Ik gebruik engels...";
 Strings.QuitTM1X         = "Verwijder A.U.B. een reeds draaiende ToolManager! <RETURN>";
 Strings.QuitTM2X         = "Ik stuur een einde signaal naar de reeds draaiende ToolManager...";
 Strings.InstallConfig    = "Demonstratie instellingen aan het installeren...";
-Strings.StartToolManager = "Ik start ToolManager 2.1...";
+Strings.StartToolManager = "Ik start ToolManager 2.2...";
 Strings.StartPrefs       = "Ik start de instellingen bewerker...";
 
 RETURN;
@@ -256,7 +256,7 @@ RETURN;
 SetNorsk:
 
 Strings.Yes              = "J";
-Strings.InstallProgram   = "Installere ToolManager 2.1? [J/N]";
+Strings.InstallProgram   = "Installere ToolManager 2.2? [J/N]";
 Strings.InstallLocale    = "Installere språkfil? [J/N]";
 Strings.InstallDemo      = "Installere eksempelkonfigurasjon? [J/N]";
 Strings.InstallCompleted = "Installering ferdig";
@@ -272,7 +272,7 @@ Strings.DefaultLanguage  = "Bruker engelsk språk...";
 Strings.QuitTM1X         = "Vennligst avslutt den ToolManager som kjører nå! <RETURN>";
 Strings.QuitTM2X         = "Sender stoppsignal til den ToolManager som nå kjører...";
 Strings.InstallConfig    = "Installerer eksempelkonfigurasjon...";
-Strings.StartToolManager = "Starter ToolManager 2.1...";
+Strings.StartToolManager = "Starter ToolManager 2.2...";
 Strings.StartPrefs       = "Starter programmet for forhåndsinstillinger...";
 
 RETURN;
@@ -281,7 +281,7 @@ RETURN;
 SetSuomi:
 
 Strings.Yes              = "K";
-Strings.InstallProgram   = "Asennetaanko ToolManager 2.1? [K/E]";
+Strings.InstallProgram   = "Asennetaanko ToolManager 2.2? [K/E]";
 Strings.InstallLocale    = "Asennetaanko kielitiedosto? [K/E]";
 Strings.InstallDemo      = "Asennetaanko esimerkki asetukset? [K/E]";
 Strings.InstallCompleted = "Asennus on valmis...";
@@ -297,7 +297,7 @@ Strings.DefaultLanguage  = "Käytetään englanninkielistä kielitiedostoa...";
 Strings.QuitTM1X         = "Ole hyvä ja poista jo käynnissä oleva ToolManager <RETURN>";
 Strings.QuitTM2X         = "Lähetetään lopetuspyyntö käynnissä olevalle ToolManagerille...";
 Strings.InstallConfig    = "Asennetaan esimerkki asetukset...";
-Strings.StartToolManager = "Käynnistetään ToolManager 2.1...";
+Strings.StartToolManager = "Käynnistetään ToolManager 2.2...";
 Strings.StartPrefs       = "Käynnistetään asetusmuokkaaja...";
 
 RETURN;
@@ -306,7 +306,7 @@ RETURN;
 SetSvenska:
 
 Strings.Yes              = "J";
-Strings.InstallProgram   = "Installera ToolManager 2.1? [J/N] ";
+Strings.InstallProgram   = "Installera ToolManager 2.2? [J/N] ";
 Strings.InstallLocale    = "Installera språkfil? [J/N] ";
 Strings.InstallDemo      = "Installera demonstrationskonfiguration? [J/N] ";
 Strings.InstallCompleted = "Installationen klar...";
@@ -322,7 +322,7 @@ Strings.DefaultLanguage  = "Använder Engelsk catalog...";
 Strings.QuitTM1X         = "Var snäll och avsluta den ToolManager du redan kör! <RETURN>";
 Strings.QuitTM2X         = "Signalerar till den ToolManager du kör att avsluta...";
 Strings.InstallConfig    = "Installerar demonstrationskonfigurationen...";
-Strings.StartToolManager = "Startar ToolManager 2.1...";
+Strings.StartToolManager = "Startar ToolManager 2.2...";
 Strings.StartPrefs       = "Startar prefs-redigeraren...";
 
 RETURN;
