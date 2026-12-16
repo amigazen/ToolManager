@@ -26,9 +26,9 @@ $(catdir)/eifel/toolmanager.catalog: eifel.ct $(desc)
 	-makedir $(catdir)/eifel
 	CatComp $(desc) eifel.ct CATALOG $(catdir)/eifel/toolmanager.catalog
 
-$(catdir)/francais/toolmanager.catalog: francais.ct $(desc)
+$(catdir)/francais/toolmanager.catalog: français.ct $(desc)
 	-makedir $(catdir)/francais
-	CatComp $(desc) francais.ct CATALOG $(catdir)/francais/toolmanager.catalog
+	CatComp $(desc) français.ct CATALOG $(catdir)/francais/toolmanager.catalog
 
 $(catdir)/italiano/toolmanager.catalog: italiano.ct $(desc)
 	-makedir $(catdir)/italiano
