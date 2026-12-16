@@ -331,44 +331,44 @@ _Zeichensatz...
 ; _Font...
 ;
 MSG_DOCKWIN_ACTIVATED_GAD
-A_ktiviert
-; _Activated
+Beim _Start öffnen
+; Open at _Startup
 ;
 MSG_DOCKWIN_BACKDROP_GAD
-Ba_ckdrop
-; _Backdrop
+_Backdrop-Modus
+; _Backdrop mode
 ;
 MSG_DOCKWIN_CENTERED_GAD
-Z_entriert
-; Centere_d
+_Mausrelativ
+; _Mouse Relative
 ;
 MSG_DOCKWIN_FRONTMOST_GAD
-_Vorderster
-; _Frontmost
+Auf _vorderstem Screen
+; Open on _Frontmost Screen
 ;
 MSG_DOCKWIN_MENU_GAD
-_Menü
-; _Menu
+_Menü hinzufügen
+; Add Men_u
 ;
 MSG_DOCKWIN_PATTERN_GAD
-M_uster
-; _Pattern
+Hintergrund_muster
+; Backfill _Pattern
 ;
 MSG_DOCKWIN_POPUP_GAD
-_Pop Up
-; Pop _Up
+Bei _Klick schließen
+; _Close on Click
 ;
 MSG_DOCKWIN_STICKY_GAD
-Stat_ionär
-; Stick_y
+Position _behalten
+; _Keep Position
 ;
 MSG_DOCKWIN_TEXT_GAD
-Te_xt
-; Te_xt
+Nur Te_xt
+; Te_xt only
 ;
 MSG_DOCKWIN_VERTICAL_GAD
-Ve_rtikal
-; _Vertical
+_Vertikale Ziehleiste
+; _Vertical Dragbar
 ;
 MSG_DOCKWIN_EDITTOOLS_GAD
 _Ändere Dockeinträge...
@@ -499,10 +499,10 @@ Q
 ; Q
 ;
 MSG_UTILITIES_QUITREQ_TEXT
-ToolManager abbrechen?
-; Quit ToolManager?
+Möchten Sie ToolManager\nwirklich beenden?
+; Are you sure you want to\nquit ToolManager?
 ;
 MSG_UTILITIES_QUITREQ_GAD
-Ja|Nein
-; Yes|No
+Ok|Abbrechen
+; Ok|Cancel
 ;

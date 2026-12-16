@@ -251,35 +251,35 @@ MSG_DOCKWIN_FONT_GAD
 Lettert_ype...
 ; _Font...;
 MSG_DOCKWIN_ACTIVATED_GAD
-Aktiveer
-; Act_ivated;
+Openen bij _start
+; Open at _Startup;
 MSG_DOCKWIN_BACKDROP_GAD
-Backdrop
-; _Backdrop;
+_Backdrop-modus
+; _Backdrop mode;
 MSG_DOCKWIN_CENTERED_GAD
-Centreer
-; Centere_d;
+_Muisrelatief
+; _Mouse Relative;
 MSG_DOCKWIN_FRONTMOST_GAD
-Voorste
-; F_rontmost;
+Openen op _voorste scherm
+; Open on _Frontmost Screen;
 MSG_DOCKWIN_MENU_GAD
-Menu
-; _Menu;
+_Menu toevoegen
+; Add Men_u;
 MSG_DOCKWIN_PATTERN_GAD
-Patroon
-; P_attern;
+Achtergrond_patroon
+; Backfill _Pattern;
 MSG_DOCKWIN_POPUP_GAD
-Pop Up
-; Pop _Up;
+Sluiten bij _klik
+; _Close on Click;
 MSG_DOCKWIN_STICKY_GAD
-Sticky
-; Stick_y;
+Positie _behouden
+; _Keep Position;
 MSG_DOCKWIN_TEXT_GAD
-Tekst
-; Te_xt;
+Alleen te_kst
+; Te_xt only;
 MSG_DOCKWIN_VERTICAL_GAD
-Vertikaal
-; _Vertical;
+_Verticale sleepbalk
+; _Vertical Dragbar;
 MSG_DOCKWIN_EDITTOOLS_GAD
 B_ewerk tools lijst...
 ; _Edit Tools List...;
@@ -377,8 +377,8 @@ MSG_HANDLER_QUIT_MENU_SHORTCUT
 Q
 ; Q;
 MSG_UTILITIES_QUITREQ_TEXT
-ToolManager beëindigen?
-; Quit ToolManager?;
+Weet u zeker dat u\nToolManager wilt afsluiten?
+; Are you sure you want to\nquit ToolManager?;
 MSG_UTILITIES_QUITREQ_GAD
-Ja|Nee
-; Yes|No;
+Ok|Annuleren
+; Ok|Cancel;

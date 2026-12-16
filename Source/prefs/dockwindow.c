@@ -176,6 +176,7 @@ void InitDockEditWindow(UWORD left, UWORD fheight)
 {
  ULONG llabwidth,lgadwidth,rlabwidth,rgadwidth;
  ULONG cycwidth,cbwidth,butwidth,minstringwidth;
+ ULONG leftcb,rightcb,cbleft,cbright,cbgap;
  ULONG strheight=fheight+2;
  ULONG i,tmp,yadd;
  struct GadgetData *gd;
@@ -205,74 +206,77 @@ void InitDockEditWindow(UWORD left, UWORD fheight)
  gdata[GAD_OK].name          =AppStrings[MSG_WINDOW_OK_GAD];
  gdata[GAD_CANCEL].name      =AppStrings[MSG_WINDOW_CANCEL_GAD];
 
- /* Calculate maximum label width (left side) */
+ /*
+  * Font-sensitive sizing (gtlayout-style): measure labels with LabelWidth()
+  * so '_' shortcuts and proportional fonts are handled correctly, then size
+  * the two checkbox columns independently like a horizontal group.
+  */
  llabwidth=0;
  gd=&gdata[GAD_NAME_STR];
  for (i=GAD_NAME_STR; i<=GAD_COLUMNS_INT; i++, gd++)
-  if ((tmp=TextLength(&TmpRastPort,gd->name,strlen(gd->name))) > llabwidth)
+  if ((tmp=LabelWidth(gd->name)) > llabwidth)
    llabwidth=tmp;
  llabwidth+=INTERWIDTH;
 
- /* Calculate maximum gadget width (left side) */
- minstringwidth=TextLength(&TmpRastPort,AppStrings[MSG_DOCKWIN_NEWNAME],
-                           strlen(AppStrings[MSG_DOCKWIN_NEWNAME]))
-                +2*INTERWIDTH;
+ minstringwidth=LabelWidth(AppStrings[MSG_DOCKWIN_NEWNAME])+2*INTERWIDTH;
  lgadwidth=minstringwidth;
 
- /* Calculate maximum cyclegadget width */
  {
   char **s;
 
   cycwidth=0;
   s=cyclelabels;
   for (i=0; i<=1; i++, s++)
-   if ((tmp=TextLength(&TmpRastPort,*s,strlen(*s))) > cycwidth)
+   if ((tmp=LabelWidth(*s)) > cycwidth)
     cycwidth=tmp;
   cycwidth+=5*INTERWIDTH;
  }
  if ((llabwidth+lgadwidth+INTERWIDTH) < cycwidth)
   lgadwidth=cycwidth-llabwidth-INTERWIDTH;
 
- /* Calculate maximum label width (right side) */
  gd=&gdata[GAD_PSCREEN_TXT];
- rlabwidth=TextLength(&TmpRastPort,gd->name,strlen(gd->name))+INTERWIDTH;
+ rlabwidth=LabelWidth(gd->name)+INTERWIDTH;
  gd++;
- if ((tmp=TextLength(&TmpRastPort,gd->name,strlen(gd->name))+2*INTERWIDTH)
-      > rlabwidth)
+ if ((tmp=LabelWidth(gd->name)+2*INTERWIDTH) > rlabwidth)
   rlabwidth=tmp;
 
- /* Calculate maximum gadget width (right side) */
  rgadwidth=minstringwidth+REQBUTTONWIDTH;
 
- /* Calculate maximum button gadget width */
  gd=&gdata[GAD_TOOLS];
- butwidth=TextLength(&TmpRastPort,gd->name,strlen(gd->name))+2*INTERWIDTH;
+ butwidth=LabelWidth(gd->name)+2*INTERWIDTH;
  if ((rlabwidth+rgadwidth+INTERWIDTH) < butwidth)
   rgadwidth=butwidth-rlabwidth-INTERWIDTH;
 
- /* Calculate maximum checkbox gadget width */
- cbwidth=0;
- gd=&gdata[GAD_ACTIVATED];
- for (i=GAD_ACTIVATED; i<=GAD_VERTICAL; i++, gd++)
-  if ((tmp=TextLength(&TmpRastPort,gd->name,strlen(gd->name))) > cbwidth)
-   cbwidth=tmp;
- cbwidth+=CHECKBOX_WIDTH+INTERWIDTH;
- if ((rlabwidth+rgadwidth) < 2*cbwidth)
-  rgadwidth=2*cbwidth-rlabwidth;
+ /* Two checkbox columns: width of each column = box + its longest label */
+ leftcb=LabelWidth(gdata[GAD_ACTIVATED].name);
+ if ((tmp=LabelWidth(gdata[GAD_CENTERED].name)) > leftcb) leftcb=tmp;
+ if ((tmp=LabelWidth(gdata[GAD_MENU].name)) > leftcb) leftcb=tmp;
+ if ((tmp=LabelWidth(gdata[GAD_POPUP].name)) > leftcb) leftcb=tmp;
+ if ((tmp=LabelWidth(gdata[GAD_TEXT].name)) > leftcb) leftcb=tmp;
+ leftcb+=CHECKBOX_WIDTH+INTERWIDTH;
 
- /* Calculate minimum window width */
+ rightcb=LabelWidth(gdata[GAD_BACKDROP].name);
+ if ((tmp=LabelWidth(gdata[GAD_FRONTMOST].name)) > rightcb) rightcb=tmp;
+ if ((tmp=LabelWidth(gdata[GAD_PATTERN].name)) > rightcb) rightcb=tmp;
+ if ((tmp=LabelWidth(gdata[GAD_STICKY].name)) > rightcb) rightcb=tmp;
+ if ((tmp=LabelWidth(gdata[GAD_VERTICAL].name)) > rightcb) rightcb=tmp;
+ rightcb+=CHECKBOX_WIDTH+INTERWIDTH;
+
+ cbwidth=leftcb+INTERWIDTH+rightcb;
+ if ((rlabwidth+rgadwidth) < cbwidth)
+  rgadwidth=cbwidth-rlabwidth;
+
  ww=llabwidth+lgadwidth+rlabwidth+rgadwidth+4*INTERWIDTH;
 
- /* Calculate button gadgets width */
  gd=&gdata[GAD_OK];
- butwidth=TextLength(&TmpRastPort,gd->name,strlen(gd->name));
+ butwidth=LabelWidth(gd->name);
  gd++;
- if ((tmp=TextLength(&TmpRastPort,gd->name,strlen(gd->name))) > butwidth)
+ if ((tmp=LabelWidth(gd->name)) > butwidth)
   butwidth=tmp;
  butwidth+=2*INTERWIDTH;
  if ((tmp=2*(butwidth+INTERWIDTH)) > ww) ww=tmp;
 
- /* Calculate minimum window height */
+ /* Height: upper fields + 5 checkbox rows (two columns) + Ok/Cancel */
  wh=9*fheight+10*INTERHEIGHT+16;
 
  /* Init gadgets */
@@ -422,17 +426,24 @@ void InitDockEditWindow(UWORD left, UWORD fheight)
  tmp+=yadd+1;
  if (OSV39) tmp+=INTERHEIGHT/2;
 
- /* Activated checkbox gadget */
- rlabwidth=(ww-llabwidth-INTERWIDTH+left-2*cbwidth)/3;
- llabwidth+=rlabwidth;
- cbwidth+=llabwidth+rlabwidth;
+ /*
+  * Checkbox gadgets in a horizontal two-column group. Extra horizontal
+  * space is split as outer/inner gaps (gtlayout-style spreading).
+  */
+ cbgap=ww-llabwidth-INTERWIDTH+left;
+ if (cbgap>leftcb+rightcb)
+  cbgap=(cbgap-(leftcb+rightcb))/3;
+ else
+  cbgap=INTERWIDTH;
+ cbleft=llabwidth+cbgap;
+ cbright=cbleft+leftcb+cbgap;
  strheight=fheight-INTERHEIGHT;
 
  gd++;
  gd->type=CHECKBOX_KIND;
  gd->flags=PLACETEXT_RIGHT;
  gd->tags=actitags;
- gd->left=llabwidth;
+ gd->left=cbleft;
  gd->top=tmp;
  gd->width=CHECKBOX_WIDTH;
  gd->height=strheight;
@@ -442,7 +453,7 @@ void InitDockEditWindow(UWORD left, UWORD fheight)
  gd->type=CHECKBOX_KIND;
  gd->flags=PLACETEXT_RIGHT;
  gd->tags=backdtags;
- gd->left=cbwidth;
+ gd->left=cbright;
  gd->top=tmp;
  gd->width=CHECKBOX_WIDTH;
  gd->height=strheight;
@@ -453,7 +464,7 @@ void InitDockEditWindow(UWORD left, UWORD fheight)
  gd->type=CHECKBOX_KIND;
  gd->flags=PLACETEXT_RIGHT;
  gd->tags=centtags;
- gd->left=llabwidth;
+ gd->left=cbleft;
  gd->top=tmp;
  gd->width=CHECKBOX_WIDTH;
  gd->height=strheight;
@@ -463,7 +474,7 @@ void InitDockEditWindow(UWORD left, UWORD fheight)
  gd->type=CHECKBOX_KIND;
  gd->flags=PLACETEXT_RIGHT;
  gd->tags=fronttags;
- gd->left=cbwidth;
+ gd->left=cbright;
  gd->top=tmp;
  gd->width=CHECKBOX_WIDTH;
  gd->height=strheight;
@@ -474,7 +485,7 @@ void InitDockEditWindow(UWORD left, UWORD fheight)
  gd->type=CHECKBOX_KIND;
  gd->flags=PLACETEXT_RIGHT;
  gd->tags=menutags;
- gd->left=llabwidth;
+ gd->left=cbleft;
  gd->top=tmp;
  gd->width=CHECKBOX_WIDTH;
  gd->height=strheight;
@@ -484,7 +495,7 @@ void InitDockEditWindow(UWORD left, UWORD fheight)
  gd->type=CHECKBOX_KIND;
  gd->flags=PLACETEXT_RIGHT;
  gd->tags=patttags;
- gd->left=cbwidth;
+ gd->left=cbright;
  gd->top=tmp;
  gd->width=CHECKBOX_WIDTH;
  gd->height=strheight;
@@ -495,7 +506,7 @@ void InitDockEditWindow(UWORD left, UWORD fheight)
  gd->type=CHECKBOX_KIND;
  gd->flags=PLACETEXT_RIGHT;
  gd->tags=popuptags;
- gd->left=llabwidth;
+ gd->left=cbleft;
  gd->top=tmp;
  gd->width=CHECKBOX_WIDTH;
  gd->height=strheight;
@@ -505,7 +516,7 @@ void InitDockEditWindow(UWORD left, UWORD fheight)
  gd->type=CHECKBOX_KIND;
  gd->flags=PLACETEXT_RIGHT;
  gd->tags=stickytags;
- gd->left=cbwidth;
+ gd->left=cbright;
  gd->top=tmp;
  gd->width=CHECKBOX_WIDTH;
  gd->height=strheight;
@@ -516,7 +527,7 @@ void InitDockEditWindow(UWORD left, UWORD fheight)
  gd->type=CHECKBOX_KIND;
  gd->flags=PLACETEXT_RIGHT;
  gd->tags=texttags;
- gd->left=llabwidth;
+ gd->left=cbleft;
  gd->top=tmp;
  gd->width=CHECKBOX_WIDTH;
  gd->height=strheight;
@@ -526,7 +537,7 @@ void InitDockEditWindow(UWORD left, UWORD fheight)
  gd->type=CHECKBOX_KIND;
  gd->flags=PLACETEXT_RIGHT;
  gd->tags=verttags;
- gd->left=cbwidth;
+ gd->left=cbright;
  gd->top=tmp;
  gd->width=CHECKBOX_WIDTH;
  gd->height=strheight;

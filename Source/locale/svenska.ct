@@ -251,35 +251,35 @@ MSG_DOCKWIN_FONT_GAD
 _Typsnitt...
 ; _Font...;
 MSG_DOCKWIN_ACTIVATED_GAD
-Aktiv_erad
-; Act_ivated;
+Öppna vid _start
+; Open at _Startup;
 MSG_DOCKWIN_BACKDROP_GAD
-_Bakgrund
-; _Backdrop;
+_Bakgrundsläge
+; _Backdrop mode;
 MSG_DOCKWIN_CENTERED_GAD
-_Centrerad
-; Centere_d;
+_Musrelativ
+; _Mouse Relative;
 MSG_DOCKWIN_FRONTMOST_GAD
-_Främst
-; F_rontmost;
+Öppna på _främsta skärmen
+; Open on _Frontmost Screen;
 MSG_DOCKWIN_MENU_GAD
-Men_y
-; _Menu;
+Lägg till men_y
+; Add Men_u;
 MSG_DOCKWIN_PATTERN_GAD
-_Mönster
-; P_attern;
+Bakgrunds_mönster
+; Backfill _Pattern;
 MSG_DOCKWIN_POPUP_GAD
-_Hoppa Fram
-; Pop _Up;
+Stäng vid _klick
+; _Close on Click;
 MSG_DOCKWIN_STICKY_GAD
-Fä_st
-; Stick_y;
+_Behåll position
+; _Keep Position;
 MSG_DOCKWIN_TEXT_GAD
-Te_xt
-; Te_xt;
+Endast te_xt
+; Te_xt only;
 MSG_DOCKWIN_VERTICAL_GAD
-_Vertikal
-; _Vertical;
+_Vertikal draglist
+; _Vertical Dragbar;
 MSG_DOCKWIN_EDITTOOLS_GAD
 Änd_ra Verktygslista...
 ; _Edit Tools List...;
@@ -377,8 +377,8 @@ MSG_HANDLER_QUIT_MENU_SHORTCUT
 Q
 ; Q;
 MSG_UTILITIES_QUITREQ_TEXT
-Avsluta ToolManager?
-; Quit ToolManager?;
+Är du säker på att du vill\navsluta ToolManager?
+; Are you sure you want to\nquit ToolManager?;
 MSG_UTILITIES_QUITREQ_GAD
-Ja|Nej
-; Yes|No;
+Ok|Avbryt
+; Ok|Cancel;

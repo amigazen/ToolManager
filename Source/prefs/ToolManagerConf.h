@@ -156,6 +156,7 @@ BOOL         WriteExecNode(struct IFFHandle *, UBYTE *, struct Node *);
 struct Gadget *CreateGadgetList(struct GadgetData *, ULONG);
 void           DisableGadget(struct Gadget *, struct Window *, BOOL);
 char          *DuplicateBuffer(struct Gadget *);
+ULONG          LabelWidth(char *);
 char           FindVanillaKey(char *);
 ULONG          MatchVanillaKey(unsigned char, char *);
 

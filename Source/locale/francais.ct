@@ -329,40 +329,44 @@ _Police...
 ; _Font...
 ;
 MSG_DOCKWIN_ACTIVATED_GAD
-Ac_tivée
-; Act_ivated
+Ouvrir au _démarrage
+; Open at _Startup
 ;
 MSG_DOCKWIN_BACKDROP_GAD
-Arr_ière-plan
-; _Backdrop
+Mode _arrière-plan
+; _Backdrop mode
 ;
 MSG_DOCKWIN_CENTERED_GAD
-C_entrée
-; Centere_d
+_Relatif à la souris
+; _Mouse Relative
 ;
 MSG_DOCKWIN_FRONTMOST_GAD
-Pre_mier plan
-; F_rontmost;
+Ouvrir sur l'écran de _devant
+; Open on _Frontmost Screen
+;
 MSG_DOCKWIN_MENU_GAD
-Men_u
-; _Menu
+Ajouter un men_u
+; Add Men_u
 ;
 MSG_DOCKWIN_PATTERN_GAD
-_Fond
-; P_attern;
+Motif d'_arrière-plan
+; Backfill _Pattern
+;
 MSG_DOCKWIN_POPUP_GAD
-Sur _Demande
-; Pop _Up
+Fermer au _clic
+; _Close on Click
 ;
 MSG_DOCKWIN_STICKY_GAD
-Co_llée
-; Stick_y;
+_Garder la position
+; _Keep Position
+;
 MSG_DOCKWIN_TEXT_GAD
-Te_xte
-; Te_xt;
+Te_xte seulement
+; Te_xt only
+;
 MSG_DOCKWIN_VERTICAL_GAD
-_Verticale
-; _Vertical
+Barre de _glissement verticale
+; _Vertical Dragbar
 ;
 MSG_DOCKWIN_EDITTOOLS_GAD
 Modifier la liste d'outils...
@@ -490,10 +494,10 @@ Q
 ; Q
 ;
 MSG_UTILITIES_QUITREQ_TEXT
-Quitter ToolManager ?
-; Quit ToolManager?
+Voulez-vous vraiment\nquitter ToolManager ?
+; Are you sure you want to\nquit ToolManager?
 ;
 MSG_UTILITIES_QUITREQ_GAD
-Oui|Non
-; Yes|No
+Ok|Annuler
+; Ok|Cancel
 ;

@@ -247,34 +247,34 @@ MSG_DOCKWIN_FONT_GAD (/1/)
 _Font...
 ;
 MSG_DOCKWIN_ACTIVATED_GAD (/1/)
-Act_ivated
+Open at _Startup
 ;
 MSG_DOCKWIN_BACKDROP_GAD (/1/)
-_Backdrop
+_Backdrop mode
 ;
 MSG_DOCKWIN_CENTERED_GAD (/1/)
-Centere_d
+_Mouse Relative
 ;
 MSG_DOCKWIN_FRONTMOST_GAD (/1/)
-F_rontmost
+Open on _Frontmost Screen
 ;
 MSG_DOCKWIN_MENU_GAD (/1/)
-_Menu
+Add Men_u
 ;
 MSG_DOCKWIN_PATTERN_GAD (/1/)
-P_attern
+Backfill _Pattern
 ;
 MSG_DOCKWIN_POPUP_GAD (/1/)
-Pop _Up
+_Close on Click
 ;
 MSG_DOCKWIN_STICKY_GAD (/1/)
-Stick_y
+_Keep Position
 ;
 MSG_DOCKWIN_TEXT_GAD (/1/)
-Te_xt
+Te_xt only
 ;
 MSG_DOCKWIN_VERTICAL_GAD (/1/)
-_Vertical
+_Vertical Dragbar
 ;
 MSG_DOCKWIN_EDITTOOLS_GAD (/1/)
 _Edit Tools List...
@@ -373,7 +373,7 @@ MSG_HANDLER_QUIT_MENU_SHORTCUT (//1)
 Q
 ;
 MSG_UTILITIES_QUITREQ_TEXT (/1/)
-Are you sure you want to quit ToolManager?
+Are you sure you want to\nquit ToolManager?
 ;
 MSG_UTILITIES_QUITREQ_GAD (/3/)
 Ok|Cancel

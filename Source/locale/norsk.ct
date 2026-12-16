@@ -251,35 +251,35 @@ MSG_DOCKWIN_FONT_GAD
 _Skrifttype
 ; _Font...;
 MSG_DOCKWIN_ACTIVATED_GAD
-_Aktivisert
-; Act_ivated;
+Åpne ved _oppstart
+; Open at _Startup;
 MSG_DOCKWIN_BACKDROP_GAD
-I _bakgrunnen
-; _Backdrop;
+_Backdrop-modus
+; _Backdrop mode;
 MSG_DOCKWIN_CENTERED_GAD
-Se_ntrert
-; Centere_d;
+_Musrelativ
+; _Mouse Relative;
 MSG_DOCKWIN_FRONTMOST_GAD
-_Fremst
-; F_rontmost;
+Åpne på _fremste skjerm
+; Open on _Frontmost Screen;
 MSG_DOCKWIN_MENU_GAD
-_Meny
-; _Menu;
+Legg til men_y
+; Add Men_u;
 MSG_DOCKWIN_PATTERN_GAD
-M_ønster
-; P_attern;
+Bakgrunns_mønster
+; Backfill _Pattern;
 MSG_DOCKWIN_POPUP_GAD
-Aut_osteng
-; Pop _Up;
+Lukk ved _klikk
+; _Close on Click;
 MSG_DOCKWIN_STICKY_GAD
-Fast _plass
-; Stick_y;
+_Behold posisjon
+; _Keep Position;
 MSG_DOCKWIN_TEXT_GAD
-_Tekst
-; Te_xt;
+Kun te_kst
+; Te_xt only;
 MSG_DOCKWIN_VERTICAL_GAD
-_Loddrett
-; _Vertical;
+_Loddrett dra-list
+; _Vertical Dragbar;
 MSG_DOCKWIN_EDITTOOLS_GAD
 _Endre verktøyliste...
 ; _Edit Tools List...;
@@ -377,8 +377,8 @@ MSG_HANDLER_QUIT_MENU_SHORTCUT
 A
 ; Q;
 MSG_UTILITIES_QUITREQ_TEXT
-Avslutte ToolManager?
-; Quit ToolManager?;
+Er du sikker på at du vil\navslutte ToolManager?
+; Are you sure you want to\nquit ToolManager?;
 MSG_UTILITIES_QUITREQ_GAD
-Ja|Nei
-; Yes|No;
+Ok|Avbryt
+; Ok|Cancel;

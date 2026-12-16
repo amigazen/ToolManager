@@ -251,35 +251,35 @@ MSG_DOCKWIN_FONT_GAD
 _Zeechesatz...
 ; _Font...;
 MSG_DOCKWIN_ACTIVATED_GAD
-Akt_eveert
-; Act_ivated;
+Beim _Start opmache
+; Open at _Startup;
 MSG_DOCKWIN_BACKDROP_GAD
-Doh_önger
-; _Backdrop;
+_Backdrop-Modus
+; _Backdrop mode;
 MSG_DOCKWIN_CENTERED_GAD
-In der Me_dde
-; Centere_d;
+_Mausrelativ
+; _Mouse Relative;
 MSG_DOCKWIN_FRONTMOST_GAD
-Ömmer nohfüh_r
-; F_rontmost;
+Op dem _vürderste Screen
+; Open on _Frontmost Screen;
 MSG_DOCKWIN_MENU_GAD
-_Menü
-; _Menu;
+_Menü dobbei
+; Add Men_u;
 MSG_DOCKWIN_PATTERN_GAD
-M_üsterche
-; P_attern;
+Hingergrund_müster
+; Backfill _Pattern;
 MSG_DOCKWIN_POPUP_GAD
-Noh f_ühr komme
-; Pop _Up;
+Beim _Klick zomache
+; _Close on Click;
 MSG_DOCKWIN_STICKY_GAD
-Kleve blie_ve
-; Stick_y;
+Positschon _behalte
+; _Keep Position;
 MSG_DOCKWIN_TEXT_GAD
-S_chrieves
-; Te_xt;
+Nur Te_xt
+; Te_xt only;
 MSG_DOCKWIN_VERTICAL_GAD
-Län_gs älang
-; _Vertical;
+_Vertikale Ziehleist
+; _Vertical Dragbar;
 MSG_DOCKWIN_EDITTOOLS_GAD
 Ändere de Enträje...
 ; _Edit Tools List...;
@@ -377,8 +377,8 @@ MSG_HANDLER_QUIT_MENU_SHORTCUT
 Q
 ; Q;
 MSG_UTILITIES_QUITREQ_TEXT
-Willste wirklech opphüüre?
-; Quit ToolManager?;
+Willste ToolManager\nwirklech opphüüre?
+; Are you sure you want to\nquit ToolManager?;
 MSG_UTILITIES_QUITREQ_GAD
-Jooh|Nee
-; Yes|No;
+Ok|Avbreche
+; Ok|Cancel;

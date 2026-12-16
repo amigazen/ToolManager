@@ -251,35 +251,35 @@ MSG_DOCKWIN_FONT_GAD
 Ki_rjasin...
 ; _Font...;
 MSG_DOCKWIN_ACTIVATED_GAD
-_Aktiivinen
-; Act_ivated;
+Avaa _käynnistyksessä
+; Open at _Startup;
 MSG_DOCKWIN_BACKDROP_GAD
-_Taustalla
-; _Backdrop;
+_Taustatila
+; _Backdrop mode;
 MSG_DOCKWIN_CENTERED_GAD
-K_eskitetty
-; Centere_d;
+_Hiiren mukaan
+; _Mouse Relative;
 MSG_DOCKWIN_FRONTMOST_GAD
-Etummainen
-; F_rontmost;
+Avaa _etuimpaan näyttöön
+; Open on _Frontmost Screen;
 MSG_DOCKWIN_MENU_GAD
-Valikko
-; _Menu;
+Lisää _valikko
+; Add Men_u;
 MSG_DOCKWIN_PATTERN_GAD
-_Kuvio
-; P_attern;
+Tausta_kuvio
+; Backfill _Pattern;
 MSG_DOCKWIN_POPUP_GAD
-Ponna_hdus
-; Pop _Up;
+Sulje _napsautuksella
+; _Close on Click;
 MSG_DOCKWIN_STICKY_GAD
-Tah_mea
-; Stick_y;
+_Säilytä sijainti
+; _Keep Position;
 MSG_DOCKWIN_TEXT_GAD
-Teksti
-; Te_xt;
+Vain te_ksti
+; Te_xt only;
 MSG_DOCKWIN_VERTICAL_GAD
-Pystysuora
-; _Vertical;
+_Pystysuora vetopalkki
+; _Vertical Dragbar;
 MSG_DOCKWIN_EDITTOOLS_GAD
 Muokkaa työkalulistaa...
 ; _Edit Tools List...;
@@ -377,8 +377,8 @@ MSG_HANDLER_QUIT_MENU_SHORTCUT
 L
 ; Q;
 MSG_UTILITIES_QUITREQ_TEXT
-Lopetetaanko ToolManager?
-; Quit ToolManager?;
+Haluatko varmasti\nlopettaa ToolManagerin?
+; Are you sure you want to\nquit ToolManager?;
 MSG_UTILITIES_QUITREQ_GAD
-Kyllä|Ei
-; Yes|No;
+Ok|Peruuta
+; Ok|Cancel;

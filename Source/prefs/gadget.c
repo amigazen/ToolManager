@@ -92,6 +92,53 @@ char *DuplicateBuffer(struct Gadget *gadget)
  return(NULL);
 }
 
+/*
+ * Pixel width of a GadTools label for the UI font in TmpRastPort.
+ * Same idea as gtlayout.library/LT_LabelWidth: ignore '_' (underscore
+ * is only a keyboard shortcut marker and is not drawn) and, if the
+ * label contains newlines, return the width of the widest line.
+ */
+ULONG LabelWidth(char *label)
+{
+ ULONG start,len,cnt,width,maxwidth,underscore;
+ struct RastPort *rp;
+
+ if (!label) return(0);
+
+ rp=&TmpRastPort;
+ start=0;
+ maxwidth=0;
+ underscore=0;
+ cnt=0;
+ len=0;
+
+ while (label[len]) {
+  if (label[len]=='_') {
+   if (!underscore) underscore=TextLength(rp,"_",1);
+   cnt+=underscore;
+  }
+
+  if (label[len]=='\n') {
+   if (len>start)
+    width=TextLength(rp,&label[start],len-start)-cnt;
+   else
+    width=0;
+   cnt=0;
+   start=len+1;
+   if (width>maxwidth) maxwidth=width;
+  }
+  len++;
+ }
+
+ if (len>start)
+  width=TextLength(rp,&label[start],len-start)-cnt;
+ else
+  width=0;
+ if (width>maxwidth) maxwidth=width;
+
+ return(maxwidth);
+}
+
 /* Find '_' character in gadget text */
 char FindVanillaKey(char *gadtext)
 {
