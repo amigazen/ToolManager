@@ -70,4 +70,4 @@ clean:
 	-delete \#?.o $(dest) quiet
 
 install:
-	-copy $(dest) //SYS/Prefs/$(dest) clone
+	-copy $(dest) //SYS/Prefs/ReToolManager clone
