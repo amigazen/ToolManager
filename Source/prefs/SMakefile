@@ -3,6 +3,7 @@
 # Run from Source/prefs: smake
 # Builds ToolManager prefs editor (main window, object editors, ASL requesters).
 # For serial debug: add DEFINE DEBUG=1 to SCOPTIONS and lib:debug.lib to ldlibs.
+# For file logging (TMPrefs.log): add DEFINE TM_LOGGING to SCOPTIONS.
 #
 inc = //SDK/include
 # Parent (/) and locale so ToolManagerPrefs.h and locale/toolmanager.h are found

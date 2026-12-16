@@ -261,8 +261,8 @@ MSG_DOCKWIN_CENTERED_GAD
 _Relativo al mouse
 ; _Mouse Relative;
 MSG_DOCKWIN_FRONTMOST_GAD
-Apri sullo _schermo anteriore
-; Open on _Frontmost Screen;
+Schermo _anteriore
+; _Frontmost Screen;
 MSG_DOCKWIN_MENU_GAD
 Aggiungi men_u
 ; Add Men_u;

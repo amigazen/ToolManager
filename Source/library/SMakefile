@@ -3,7 +3,8 @@
 # Run from Source/library: smake
 # Builds shared library from C sources and libasm.a (ROMTag, dummy entry).
 #
-# Serial debug (debug.lib): DEFINE DEBUG=1 in SCOPTIONS (already set).
+# Serial debug (debug.lib): add DEFINE=DEBUG=1 to SCOPTIONS (off for releases).
+# File logging (ToolManager.log): add DEFINE=TM_LOGGING to SCOPTIONS (off for releases).
 #
 inc = //SDK/include
 

@@ -11,7 +11,9 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Crash breadcrumbs for Save/Use while commodity runs: flushed file log. */
+#ifdef TM_LOGGING
+/* Crash breadcrumbs for Save/Use while commodity runs: flushed file log.
+   Only compiled in when TM_LOGGING is defined (see ToolManagerConf.h). */
 static BPTR PrefLogFile=0;
 static ULONG PrefLogSeq=0;
 
@@ -59,6 +61,7 @@ void PrefLogU(const char *step, ULONG v)
   Flush(PrefLogFile);
  }
 }
+#endif /* TM_LOGGING */
 
 /* Wait pointer image data */
 __chip static const UWORD WaitPointer[]={

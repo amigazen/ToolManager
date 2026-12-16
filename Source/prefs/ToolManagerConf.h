@@ -243,8 +243,16 @@ struct Node *ReadSoundNode(UBYTE *, ULONG);
 BOOL         WriteSoundNode(struct IFFHandle *iff, UBYTE *, struct Node *);
 
 /* window.c */
+/* File logging (AmigaZen:Toolbox/TMPrefs.log) is a development aid and is
+   compiled out unless TM_LOGGING is defined (DEFINE=TM_LOGGING in SCOPTIONS).
+   The arguments of PrefLog()/PrefLogU() must have no side effects. */
+#ifdef TM_LOGGING
 void PrefLog(const char *);
 void PrefLogU(const char *, ULONG);
+#else
+#define PrefLog(a)
+#define PrefLogU(a,b)
+#endif
 void StripIntuiMessages(struct MsgPort *, struct Window *);
 void CloseWindowSafely(struct Window *);
 void DisableWindow(struct Window *, struct Requester *);

@@ -10,7 +10,10 @@
 
 #include <string.h>
 
-/* Crash breadcrumbs for prefs reload: AmigaZen:Toolbox/ToolManager.log */
+#ifdef TM_LOGGING
+/* Crash breadcrumbs for prefs reload: AmigaZen:Toolbox/ToolManager.log.
+   Only compiled in when TM_LOGGING is defined (see ToolManagerLib.h);
+   release builds have TMLog()/TMLogU() compiled out completely. */
 static BPTR TMLogFile=0;
 static ULONG TMLogSeq=0;
 
@@ -146,6 +149,7 @@ void TMLogU(const char *step, ULONG v)
   Flush(TMLogFile);
  }
 }
+#endif /* TM_LOGGING */
 
 /* Reply all pending ScreenNotify messages (required before Rem*Client). */
 void DrainScreenNotifyPort(void)

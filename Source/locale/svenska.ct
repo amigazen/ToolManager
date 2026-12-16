@@ -260,8 +260,8 @@ MSG_DOCKWIN_CENTERED_GAD
 _Musrelativ
 ; _Mouse Relative;
 MSG_DOCKWIN_FRONTMOST_GAD
-Öppna på _främsta skärmen
-; Open on _Frontmost Screen;
+_Främsta skärmen
+; _Frontmost Screen;
 MSG_DOCKWIN_MENU_GAD
 Lägg till men_y
 ; Add Men_u;

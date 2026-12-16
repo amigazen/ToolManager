@@ -260,8 +260,8 @@ MSG_DOCKWIN_CENTERED_GAD
 _Hiiren mukaan
 ; _Mouse Relative;
 MSG_DOCKWIN_FRONTMOST_GAD
-Avaa _etuimpaan näyttöön
-; Open on _Frontmost Screen;
+_Etuimmainen näyttö
+; _Frontmost Screen;
 MSG_DOCKWIN_MENU_GAD
 Lisää _valikko
 ; Add Men_u;

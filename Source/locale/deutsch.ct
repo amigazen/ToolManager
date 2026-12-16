@@ -343,8 +343,8 @@ _Mausrelativ
 ; _Mouse Relative
 ;
 MSG_DOCKWIN_FRONTMOST_GAD
-Auf _vorderstem Screen
-; Open on _Frontmost Screen
+_Vorderster Screen
+; _Frontmost Screen
 ;
 MSG_DOCKWIN_MENU_GAD
 _Menü hinzufügen

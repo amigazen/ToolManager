@@ -260,8 +260,8 @@ MSG_DOCKWIN_CENTERED_GAD
 _Muisrelatief
 ; _Mouse Relative;
 MSG_DOCKWIN_FRONTMOST_GAD
-Openen op _voorste scherm
-; Open on _Frontmost Screen;
+_Voorste scherm
+; _Frontmost Screen;
 MSG_DOCKWIN_MENU_GAD
 _Menu toevoegen
 ; Add Men_u;

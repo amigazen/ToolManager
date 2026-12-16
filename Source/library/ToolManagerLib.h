@@ -191,8 +191,16 @@ void FreeIFFData(struct TMImageData *tmid);
 BOOL SendARexxCommand(char *command, ULONG len);
 
 /* safety.c */
+/* File logging (AmigaZen:Toolbox/ToolManager.log) is a development aid and
+   is compiled out unless TM_LOGGING is defined (DEFINE=TM_LOGGING in
+   SCOPTIONS). The arguments of TMLog()/TMLogU() must have no side effects. */
+#ifdef TM_LOGGING
 void TMLog(const char *);
 void TMLogU(const char *, ULONG);
+#else
+#define TMLog(a)
+#define TMLogU(a,b)
+#endif
 void SafeDeleteCxObjAll(struct CxObj *cxobj, struct TMLink *tml);
 void SafeRemoveAppMenuItem(void *appmenu, struct TMLink *tml);
 void SafeRemoveAppIcon(void *appicon, struct TMLink *tml);

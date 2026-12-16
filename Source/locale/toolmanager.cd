@@ -256,7 +256,7 @@ MSG_DOCKWIN_CENTERED_GAD (/1/)
 _Mouse Relative
 ;
 MSG_DOCKWIN_FRONTMOST_GAD (/1/)
-Open on _Frontmost Screen
+_Frontmost Screen
 ;
 MSG_DOCKWIN_MENU_GAD (/1/)
 Add Men_u
