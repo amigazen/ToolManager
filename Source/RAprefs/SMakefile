@@ -4,7 +4,7 @@
 # Builds RAprefs: same as ToolManager prefs but main window uses Reaction GUI.
 # Requires reaction.library and NDK reaction headers.
 #
-inc = //SDK/include
+inc = /include
 # Parent (..) = Source/ so ToolManagerPrefs.h and locale/ are found
 opts = NOLINK INCLUDEDIR=$(inc) INCLUDEDIR=/ INCLUDEDIR=/locale
 

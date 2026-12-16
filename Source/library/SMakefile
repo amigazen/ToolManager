@@ -6,7 +6,7 @@
 # Serial debug (debug.lib): add DEFINE=DEBUG=1 to SCOPTIONS (off for releases).
 # File logging (ToolManager.log): add DEFINE=TM_LOGGING to SCOPTIONS (off for releases).
 #
-inc = //SDK/include
+inc = /include
 
 opts = NOLINK INCLUDEDIR=$(inc) INCLUDEDIR=/ INCLUDEDIR=/locale 
 

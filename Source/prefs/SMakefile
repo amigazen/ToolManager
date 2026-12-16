@@ -5,7 +5,7 @@
 # For serial debug: add DEFINE DEBUG=1 to SCOPTIONS and lib:debug.lib to ldlibs.
 # For file logging (TMPrefs.log): add DEFINE TM_LOGGING to SCOPTIONS.
 #
-inc = //SDK/include
+inc = /include
 # Parent (/) and locale so ToolManagerPrefs.h and locale/toolmanager.h are found
 opts = NOLINK INCLUDEDIR=$(inc) INCLUDEDIR=/ INCLUDEDIR=/locale 
 

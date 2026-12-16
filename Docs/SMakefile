@@ -1,0 +1,70 @@
+#
+# Smakefile for ToolManager documentation (TeX -> AmigaGuide, .doc, DVI).
+# Run from Docs: smake
+# Requires makeinfo and tex (e.g. from NDK or cross tools).
+# all: build guide, doc, and dvi for all languages.
+#
+tex = tex
+tindx = texindex
+minfo = makeinfo
+
+langs = English Deutsch Français Italiano Norsk
+
+all: guide doc dvi
+
+guide: TM_English.guide TM_Deutsch.guide TM_Français.guide TM_Italiano.guide TM_Norsk.guide
+
+doc: TM_English.doc TM_Deutsch.doc TM_Français.doc TM_Italiano.doc TM_Norsk.doc
+
+dvi: TM_English.dvi TM_Deutsch.dvi TM_Français.dvi TM_Italiano.dvi TM_Norsk.dvi
+
+TM_English.guide: TM_English.tex
+	$(minfo) --amiga -o TM_English.guide TM_English.tex
+TM_Deutsch.guide: TM_Deutsch.tex
+	$(minfo) --amiga -o TM_Deutsch.guide TM_Deutsch.tex
+TM_Français.guide: TM_Français.tex
+	$(minfo) --amiga -o TM_Français.guide TM_Français.tex
+TM_Italiano.guide: TM_Italiano.tex
+	$(minfo) --amiga -o TM_Italiano.guide TM_Italiano.tex
+TM_Norsk.guide: TM_Norsk.tex
+	$(minfo) --amiga -o TM_Norsk.guide TM_Norsk.tex
+
+TM_English.doc: TM_English.tex
+	$(minfo) --amiga --no-headers -o TM_English.doc TM_English.tex
+TM_Deutsch.doc: TM_Deutsch.tex
+	$(minfo) --amiga --no-headers -o TM_Deutsch.doc TM_Deutsch.tex
+TM_Français.doc: TM_Français.tex
+	$(minfo) --amiga --no-headers -o TM_Français.doc TM_Français.tex
+TM_Italiano.doc: TM_Italiano.tex
+	$(minfo) --amiga --no-headers -o TM_Italiano.doc TM_Italiano.tex
+TM_Norsk.doc: TM_Norsk.tex
+	$(minfo) --amiga --no-headers -o TM_Norsk.doc TM_Norsk.tex
+
+TM_English.dvi: TM_English.tex
+	$(tex) TM_English.tex
+	$(tindx) TM_English.cp
+	$(tex) TM_English.tex
+	-delete TM_English.aux TM_English.cp TM_English.cps TM_English.fn TM_English.ky TM_English.log TM_English.pg TM_English.toc TM_English.tp TM_English.vr quiet
+TM_Deutsch.dvi: TM_Deutsch.tex
+	$(tex) TM_Deutsch.tex
+	$(tindx) TM_Deutsch.cp
+	$(tex) TM_Deutsch.tex
+	-delete TM_Deutsch.aux TM_Deutsch.cp TM_Deutsch.cps TM_Deutsch.fn TM_Deutsch.ky TM_Deutsch.log TM_Deutsch.pg TM_Deutsch.toc TM_Deutsch.tp TM_Deutsch.vr quiet
+TM_Français.dvi: TM_Français.tex
+	$(tex) TM_Français.tex
+	$(tindx) TM_Français.cp
+	$(tex) TM_Français.tex
+	-delete TM_Français.aux TM_Français.cp TM_Français.cps TM_Français.fn TM_Français.ky TM_Français.log TM_Français.pg TM_Français.toc TM_Français.tp TM_Français.vr quiet
+TM_Italiano.dvi: TM_Italiano.tex
+	$(tex) TM_Italiano.tex
+	$(tindx) TM_Italiano.cp
+	$(tex) TM_Italiano.tex
+	-delete TM_Italiano.aux TM_Italiano.cp TM_Italiano.cps TM_Italiano.fn TM_Italiano.ky TM_Italiano.log TM_Italiano.pg TM_Italiano.toc TM_Italiano.tp TM_Italiano.vr quiet
+TM_Norsk.dvi: TM_Norsk.tex
+	$(tex) TM_Norsk.tex
+	$(tindx) TM_Norsk.cp
+	$(tex) TM_Norsk.tex
+	-delete TM_Norsk.aux TM_Norsk.cp TM_Norsk.cps TM_Norsk.fn TM_Norsk.ky TM_Norsk.log TM_Norsk.pg TM_Norsk.toc TM_Norsk.tp TM_Norsk.vr quiet
+
+clean:
+	-delete \#?.guide \#?.doc \#?.dvi \#?.aux \#?.cp \#?.cps \#?.fn \#?.ky \#?.log \#?.pg \#?.toc \#?.tp \#?.vr quiet
