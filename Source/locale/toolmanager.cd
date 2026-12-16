@@ -55,7 +55,7 @@ MSG_WINDOW_SOUND_GAD (/1/)
 _Sound Object...
 ;
 MSG_WINDOW_OK_GAD (/1/)
-_OK
+_Ok
 ;
 MSG_WINDOW_CANCEL_GAD (/1/)
 _Cancel
@@ -373,8 +373,8 @@ MSG_HANDLER_QUIT_MENU_SHORTCUT (//1)
 Q
 ;
 MSG_UTILITIES_QUITREQ_TEXT (/1/)
-Quit ToolManager?
+Are you sure you want to quit ToolManager?
 ;
 MSG_UTILITIES_QUITREQ_GAD (/3/)
-Yes|No
+Ok|Cancel
 ;

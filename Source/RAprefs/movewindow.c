@@ -1,8 +1,14 @@
 /*
- * movewindow.c  V2.1 / RAprefs
+ * movewindow.c  V2.2 / RAprefs
  *
- * Move window: drag window to set X/Y. Supports GadTools integer gadgets
- * or ReAction integer objects via OpenMoveWindowRA().
+ * Move window: drag a small window to set X/Y of an icon or dock. Works
+ * with GadTools integer gadgets (dock window) or ReAction integer objects
+ * (icon window, via OpenMoveWindowRA()).
+ *
+ * The move window lives on a private message port that main.c waits on
+ * separately (GetMoveWindowSignalMask / HandleMoveWindowPort). It never
+ * takes over SubWindowPort, so the edit window that opened it keeps getting
+ * its events and can close it again with its Position gadget.
  *
  * (c) 1990-1993 Stefan Becker
  */
@@ -10,9 +16,13 @@
 #include "ToolManagerConf.h"
 #include <gadgets/integer.h>
 
-struct Window *MoveWindowPtr=NULL;
-static UWORD ww,wh;
+/* Window data */
+struct Window *MoveWindowPtr=NULL; /* Window */
+static UWORD ww,wh;                /* Window size */
+static BOOL MoveWinBusy=FALSE;
+static struct MsgPort *MovePort=NULL;
 
+/* Gadget data */
 static struct IntuiText it={1,0,JAM2,INTERWIDTH,INTERHEIGHT/2,NULL,NULL,NULL};
 static struct Gadget g={NULL,0,0,0,0,GFLG_GADGHNONE|GFLG_LABELITEXT,
                         GACT_IMMEDIATE,GTYP_SYSGADGET|GTYP_WDRAGGING,NULL,NULL,
@@ -28,6 +38,12 @@ void InitMoveWindow(UWORD left, UWORD fheight)
 {
  struct DrawInfo *dri;
  char *s=AppStrings[MSG_MOVEWIN_DRAG_GAD];
+
+ (void)left;
+
+ if (!MovePort) {
+  MovePort=CreateMsgPort();
+ }
 
  /* Get screen draw info */
  if (dri=GetScreenDrawInfo(PublicScreen)) {
@@ -49,17 +65,27 @@ void InitMoveWindow(UWORD left, UWORD fheight)
  g.Height=wh;
 }
 
-/* Open move window (GadTools integer gadgets) */
-void OpenMoveWindow(struct Window *w, struct Gadget *xgad,
-                                      struct Gadget *ygad)
+/* Signal bit of the private move window port (0 if no port) */
+ULONG GetMoveWindowSignalMask(void)
 {
- MoveRAXObj=NULL;
- MoveRAYObj=NULL;
- OldX=((struct StringInfo *) xgad->SpecialInfo)->LongInt+MoveWindowOffX;
- OldY=((struct StringInfo *) ygad->SpecialInfo)->LongInt+MoveWindowOffY;
+ if (!MovePort) {
+  return(0);
+ }
+ return(1UL<<MovePort->mp_SigBit);
+}
 
- if (MoveWindowPtr=OpenWindowTags(NULL,WA_Left,       OldX,
-                                       WA_Top,        OldY,
+/*
+ * Open the borderless drag window at (x,y). Shared-port style setup from the
+ * ModifyIDCMP autodoc: open with no IDCMP, attach our port, then set flags.
+ */
+static void OpenMoveWindowAt(struct Window *w, LONG x, LONG y)
+{
+ g.NextGadget=NULL;
+ OldX=(ULONG)x;
+ OldY=(ULONG)y;
+
+ if (MoveWindowPtr=OpenWindowTags(NULL,WA_Left,       x,
+                                       WA_Top,        y,
                                        WA_Width,      ww,
                                        WA_Height,     wh,
                                        WA_AutoAdjust, TRUE,
@@ -70,99 +96,176 @@ void OpenMoveWindow(struct Window *w, struct Gadget *xgad,
                                        TAG_DONE)) {
   DrawBevelBox(MoveWindowPtr->RPort,0,0,ww,wh,GT_VisualInfo,ScreenVI,
                                               TAG_DONE);
+
+  MoveWindowPtr->UserPort=MovePort;
   MoveWindowPtr->UserData=(BYTE *) HandleMoveWindowIDCMP;
-  ModifyIDCMP(MoveWindowPtr,IDCMP_INTUITICKS|IDCMP_INACTIVEWINDOW);
+  ModifyIDCMP(MoveWindowPtr,IDCMP_CHANGEWINDOW|IDCMP_INACTIVEWINDOW);
   GadWindow=w;
-  XGad=xgad;
-  YGad=ygad;
-  SavedSubWindowPort=SubWindowPort;
-  SavedSubWindowHandler=SubWindowHandler;
-  SubWindowPort=MoveWindowPtr->UserPort;
-  SubWindowHandler=HandleMoveWindowIDCMP;
  }
+}
+
+/* Open move window (GadTools integer gadgets) */
+void OpenMoveWindow(struct Window *w, struct Gadget *xgad,
+                                      struct Gadget *ygad)
+{
+ if (MoveWinBusy || MoveWindowPtr || !MovePort || !xgad || !ygad) {
+  return;
+ }
+ MoveWinBusy=TRUE;
+
+ XGad=xgad;
+ YGad=ygad;
+ MoveRAXObj=NULL;
+ MoveRAYObj=NULL;
+ OpenMoveWindowAt(w,
+   ((struct StringInfo *) xgad->SpecialInfo)->LongInt+(LONG)MoveWindowOffX,
+   ((struct StringInfo *) ygad->SpecialInfo)->LongInt+(LONG)MoveWindowOffY);
+ if (!MoveWindowPtr) {
+  XGad=NULL;
+  YGad=NULL;
+ }
+
+ MoveWinBusy=FALSE;
 }
 
 /* Open move window (ReAction integer objects) */
 void OpenMoveWindowRA(struct Window *w, Object *xIntObj, Object *yIntObj)
 {
- LONG v;
+ LONG x,y;
+
+ if (MoveWinBusy || MoveWindowPtr || !MovePort || !xIntObj || !yIntObj) {
+  return;
+ }
+ MoveWinBusy=TRUE;
+
+ x=0;
+ y=0;
+ GetAttr(INTEGER_Number,xIntObj,(ULONG *)&x);
+ GetAttr(INTEGER_Number,yIntObj,(ULONG *)&y);
 
  XGad=NULL;
  YGad=NULL;
  MoveRAXObj=xIntObj;
  MoveRAYObj=yIntObj;
- GadWindow=w;
- OldX=0;
- OldY=0;
- if (xIntObj) GetAttr(INTEGER_Number,xIntObj,(ULONG *)&OldX);
- if (yIntObj) GetAttr(INTEGER_Number,yIntObj,(ULONG *)&OldY);
- v=OldX; OldX=(ULONG)v+MoveWindowOffX;
- v=OldY; OldY=(ULONG)v+MoveWindowOffY;
+ OpenMoveWindowAt(w,x+(LONG)MoveWindowOffX,y+(LONG)MoveWindowOffY);
+ if (!MoveWindowPtr) {
+  MoveRAXObj=NULL;
+  MoveRAYObj=NULL;
+ }
 
- if (MoveWindowPtr=OpenWindowTags(NULL,WA_Left,       (LONG)OldX,
-                                       WA_Top,        (LONG)OldY,
-                                       WA_Width,      ww,
-                                       WA_Height,     wh,
-                                       WA_AutoAdjust, TRUE,
-                                       WA_PubScreen,  PublicScreen,
-                                       WA_Flags,      WFLG_BORDERLESS|
-                                                      WFLG_RMBTRAP,
-                                       WA_Gadgets,    &g,
-                                       TAG_DONE)) {
-  DrawBevelBox(MoveWindowPtr->RPort,0,0,ww,wh,GT_VisualInfo,ScreenVI,
-                                              TAG_DONE);
-  MoveWindowPtr->UserData=(BYTE *) HandleMoveWindowIDCMP;
-  ModifyIDCMP(MoveWindowPtr,IDCMP_INTUITICKS|IDCMP_INACTIVEWINDOW);
-  SavedSubWindowPort=SubWindowPort;
-  SavedSubWindowHandler=SubWindowHandler;
-  SavedSubWindowRAObject=SubWindowRAObject;
-  SavedSubWindowRAHandler=SubWindowRAHandler;
-  SavedSubWindowRACloseFunc=SubWindowRACloseFunc;
-  SubWindowRAObject=NULL;
-  SubWindowRAHandler=NULL;
-  SubWindowRACloseFunc=NULL;
-  SubWindowPort=MoveWindowPtr->UserPort;
-  SubWindowHandler=HandleMoveWindowIDCMP;
+ MoveWinBusy=FALSE;
+}
+
+/* Move an open move window to the position typed into the X/Y gadgets */
+void MoveMoveWindowTo(LONG x, LONG y)
+{
+ if (!MoveWindowPtr || MoveWinBusy) {
+  return;
+ }
+ MoveWindow(MoveWindowPtr,x+(LONG)MoveWindowOffX-MoveWindowPtr->LeftEdge,
+                          y+(LONG)MoveWindowOffY-MoveWindowPtr->TopEdge);
+}
+
+/* Close move window using CloseWindow autodoc shared-port cleanup */
+void CloseMoveWindow(void)
+{
+ struct Window *mw;
+
+ if (MoveWinBusy) {
+  return;
+ }
+ mw=MoveWindowPtr;
+ if (!mw) {
+  return;
+ }
+
+ MoveWinBusy=TRUE;
+ MoveWindowPtr=NULL;
+
+ RemoveGList(mw,&g,-1);
+ g.NextGadget=NULL;
+
+ Forbid();
+ if (mw->UserPort) {
+  StripIntuiMessages(mw->UserPort,mw);
+ }
+ mw->UserPort=NULL;
+ ModifyIDCMP(mw,0L);
+ Permit();
+
+ CloseWindow(mw);
+
+ GadWindow=NULL;
+ XGad=NULL;
+ YGad=NULL;
+ MoveRAXObj=NULL;
+ MoveRAYObj=NULL;
+
+ MoveWinBusy=FALSE;
+}
+
+/* Drain the private move window port (called from the main loop) */
+void HandleMoveWindowPort(void)
+{
+ struct IntuiMessage *msg;
+
+ if (!MovePort || MoveWinBusy) {
+  return;
+ }
+
+ while ((msg=(struct IntuiMessage *)GetMsg(MovePort))!=NULL) {
+  HandleMoveWindowIDCMP(msg);
+  ReplyMsg((struct Message *)msg);
  }
 }
 
-/* Close move window */
-void CloseMoveWindow(void)
+/* Close the window and delete the private port at program exit */
+void FreeMoveWindow(void)
 {
- RemoveGList(MoveWindowPtr,&g,-1);
- CloseWindowSafely(MoveWindowPtr);
- MoveWindowPtr=NULL;
- MoveRAXObj=NULL;
- MoveRAYObj=NULL;
- SubWindowPort=SavedSubWindowPort;
- SubWindowHandler=SavedSubWindowHandler;
- SubWindowRAObject=SavedSubWindowRAObject;
- SubWindowRAHandler=SavedSubWindowRAHandler;
- SubWindowRACloseFunc=SavedSubWindowRACloseFunc;
- SavedSubWindowRAObject=NULL;
- SavedSubWindowRAHandler=NULL;
- SavedSubWindowRACloseFunc=NULL;
+ if (MoveWindowPtr) {
+  CloseMoveWindow();
+ }
+ if (MovePort) {
+  struct Message *msg;
+
+  while (msg=GetMsg(MovePort)) ReplyMsg(msg);
+  DeleteMsgPort(MovePort);
+  MovePort=NULL;
+ }
 }
 
-/* Handle move window IDCMP events */
+/* Handle move window IDCMP events: copy new position into X/Y gadgets */
 void *HandleMoveWindowIDCMP(struct IntuiMessage *msg)
 {
  ULONG val;
 
- (void)msg;
+ if (!MoveWindowPtr || MoveWinBusy) {
+  return(NULL);
+ }
+
+ if (msg->Class!=IDCMP_CHANGEWINDOW) {
+  return(NULL);
+ }
+
  if ((val=MoveWindowPtr->LeftEdge)!=OldX) {
   OldX=val;
-  if (XGad)
-   GT_SetGadgetAttrs(XGad,GadWindow,NULL,GTIN_Number,val-MoveWindowOffX,TAG_DONE);
+  if (XGad && GadWindow)
+   GT_SetGadgetAttrs(XGad,GadWindow,NULL,GTIN_Number,val-MoveWindowOffX,
+                                         TAG_DONE);
   else if (MoveRAXObj)
-   SetAttrs(MoveRAXObj,INTEGER_Number,(LONG)(val-MoveWindowOffX),TAG_END);
+   SetGadgetAttrs((struct Gadget *)MoveRAXObj,GadWindow,NULL,
+                  INTEGER_Number,(LONG)(val-MoveWindowOffX),TAG_END);
  }
+
  if ((val=MoveWindowPtr->TopEdge)!=OldY) {
   OldY=val;
-  if (YGad)
-   GT_SetGadgetAttrs(YGad,GadWindow,NULL,GTIN_Number,val-MoveWindowOffY,TAG_DONE);
+  if (YGad && GadWindow)
+   GT_SetGadgetAttrs(YGad,GadWindow,NULL,GTIN_Number,val-MoveWindowOffY,
+                                         TAG_DONE);
   else if (MoveRAYObj)
-   SetAttrs(MoveRAYObj,INTEGER_Number,(LONG)(val-MoveWindowOffY),TAG_END);
+   SetGadgetAttrs((struct Gadget *)MoveRAYObj,GadWindow,NULL,
+                  INTEGER_Number,(LONG)(val-MoveWindowOffY),TAG_END);
  }
- return NULL;
+
+ return(NULL);
 }

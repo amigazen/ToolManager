@@ -272,6 +272,15 @@ struct TMLink *AddLinkTMObject(struct TMHandle *handle, char *object,
 /* Remove a link to a TMObject */
 void RemLinkTMObject(struct TMLink *tml)
 {
+ if (!tml) {
+  return;
+ }
+
+ /* Image links may still own an active timer request. */
+ if (tml->tml_Size==sizeof(struct TMLinkImage) && tml->tml_Active) {
+  StopImageLinkForClose((struct TMLinkImage *)tml);
+ }
+
  /* Remove it from list */
  Remove((struct Node *) tml);
 
@@ -287,8 +296,15 @@ void DeleteAllLinksTMObject(struct TMObject *tmobj)
 
  /* Scan list */
  while (tml=(struct TMLink *) RemHead(l)) {
+  /* Image anim may still have a timer outstanding. */
+  if (tml->tml_Size==sizeof(struct TMLinkImage) && tml->tml_Active) {
+   StopImageLinkForClose((struct TMLinkImage *)tml);
+  }
+
   /* Notify linkedTo object, that this link will be removed */
-  (DeleteLinkFuncTab[tml->tml_LinkedTo->tmo_Type])(tml);
+  if (tml->tml_LinkedTo && tml->tml_LinkedTo->tmo_Type<TMOBJTYPES) {
+   (DeleteLinkFuncTab[tml->tml_LinkedTo->tmo_Type])(tml);
+  }
 
   /* Free link structure */
   FreeMem(tml,tml->tml_Size);
@@ -298,5 +314,11 @@ void DeleteAllLinksTMObject(struct TMObject *tmobj)
 /* Activate a TMObject */
 void CallActivateTMObject(struct TMLink *tml, void *args)
 {
+ if (!tml || !tml->tml_Linked) {
+  return;
+ }
+ if (tml->tml_Linked->tmo_Type>=TMOBJTYPES) {
+  return;
+ }
  (ActivateFuncTab[tml->tml_Linked->tmo_Type])(tml,args);
 }

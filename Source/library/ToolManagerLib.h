@@ -148,6 +148,12 @@ void FreeConfig(void);
 /* dockobj.c */
 void ScreenCloseRequest(struct TMObject *, struct Screen *);
 void ScreenOpenRequest(struct TMObject *, char *);
+void HideAllDockWindows(void);
+void ShowAllDockWindows(void);
+BOOL DockVisibilityBusy(void);
+BOOL AreDocksBrokerDisabled(void);
+void SetDocksBrokerDisabled(BOOL);
+void CloseDiskfontLibrary(void);
 void HandleIDCMPEvents(void);
 
 /* execobj.c */
@@ -185,10 +191,14 @@ void FreeIFFData(struct TMImageData *tmid);
 BOOL SendARexxCommand(char *command, ULONG len);
 
 /* safety.c */
+void TMLog(const char *);
+void TMLogU(const char *, ULONG);
 void SafeDeleteCxObjAll(struct CxObj *cxobj, struct TMLink *tml);
 void SafeRemoveAppMenuItem(void *appmenu, struct TMLink *tml);
 void SafeRemoveAppIcon(void *appicon, struct TMLink *tml);
 void SafeRemoveAppWindow(void *appwin, struct TMLink *tml);
+void DrainAppMsgPort(void);
+void DrainBrokerPort(void);
 
 /* tmhandle.c */
 BOOL InternalAllocTMHandle(struct TMHandle *handle);
@@ -197,10 +207,15 @@ BOOL InternalFreeTMHandle(struct TMHandle *handle);
 /* workbench.c */
 BOOL GetWorkbench(void);
 void FreeWorkbench(void);
+void ForceCloseWorkbench(void);
 
-/* imageobj.c: icon.library 44+ helpers for dock (Option B) */
-void IconSetGlobalScreen(struct Screen *);
-void LayoutIconForImageLink(struct TMLinkImage *, struct Screen *);
+/* imageobj.c: dock image timer helpers */
+void DiscardPendingTimerIO(void);
+void FinishTimerIO(struct IORequest *io);
+void StopImageLinkForClose(struct TMLinkImage *);
+void StopExecObjectTimers(struct TMHandle *handle);
+void PrepareHandlerForTeardown(struct TMHandle *handle);
+void DrainScreenNotifyPort(void);
 
 /* System library base pointers */
 extern struct Library *CxBase;
@@ -233,19 +248,22 @@ extern struct TMHandle *PrivateTMHandle;
 extern CxObj *Broker;
 extern struct PathList *GlobalPath;
 extern BOOL Closing;
+extern BOOL FreeingTMObjects;
 extern struct NewBroker BrokerData;
 extern struct NewMenu DockMenu[];
 extern char ToolManagerName[];
-extern char PrefsFileName[];
+extern char PrefsFileName[TMPREFSPATHLEN];
+void ResolvePrefsFileName(void);
+BOOL EnsurePrefsDir(char *dirname);
 extern char DefaultNoName[];
 extern char DefaultDirName[];
 extern char DefaultOutput[];
 extern char DefaultPortName[];
 
 /* Global defines */
-#define TMVERSION     "2.1b"
+#define TMVERSION     "2.2"
 #define TMLIBREVISION 2
-#define TMCRYEAR      "1996"
+#define TMCRYEAR      "2026"
 
 #ifdef DEBUG
 __STDARGS__ void kputs(char *);

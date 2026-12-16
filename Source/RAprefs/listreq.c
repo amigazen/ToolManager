@@ -1,8 +1,11 @@
 /*
- * listreq.c  RAprefs
+ * listreq.c  V2.2 / RAprefs
  *
- * List requester: ReAction GUI (WindowObject + ListBrowserObject + OK/Cancel).
- * Integrates via SubWindowRAObject and main loop RA_HandleInput path.
+ * List requester: ReAction GUI (WindowObject + ListBrowserObject + Ok/Cancel).
+ * Integrates via SubWindowRAObject and the main loop RA_HandleInput path.
+ * The caller disables its own window and sets UpdateWindow; on close the
+ * main loop calls UpdateWindow with the selected node, LREQRET_NOSELECT or
+ * LREQRET_CANCEL (same protocol as the GadTools list requester).
  *
  * (c) 1990-1993 Stefan Becker
  */
@@ -10,12 +13,17 @@
 #include "RAprefsConf.h"
 
 #ifndef LBRE_DOUBLECLICK
-#define LBRE_DOUBLECLICK 4
+#define LBRE_DOUBLECLICK 16
 #endif
 
 #define GAD_LIST   1
 #define GAD_OK     2
 #define GAD_CANCEL 3
+
+/* Gadget vanilla key data */
+#define KEY_OK     0
+#define KEY_CANCEL 1
+static char KeyArray[KEY_CANCEL+2];
 
 static struct List *CurrentList;
 static struct List listReqBrowserList;
@@ -51,7 +59,7 @@ static void BuildListReqBrowserList(void)
 }
 
 /* Called from main loop when ReAction list requester is closed */
-void CloseRAListRequester(void)
+static void CloseRAListRequester(void)
 {
  if (RAListReqWindowObj) {
   DisposeObject(RAListReqWindowObj);
@@ -66,41 +74,48 @@ static struct Node *GetNodeAtIndex(LONG index)
 {
  struct Node *node;
 
- if (index<0) return NULL;
+ if (index<0) return(NULL);
  node=GetHead(CurrentList);
  while (index>0 && node) {
   node=GetSucc(node);
   index--;
  }
- return node;
+ return(node);
 }
 
-/* ReAction list requester event handler; returns TRUE when requester should close */
-BOOL HandleRAListReqEvent(Object *windowObj, ULONG result, UWORD code)
+/* Currently selected node or LREQRET_NOSELECT (Ok gadget / key / dblclick) */
+static void *SelectedResult(void)
 {
  LONG sel;
  struct Node *node;
 
- (void)windowObj;
+ sel=-1;
+ if (RAListReqBrowserObj)
+  GetAttr(LISTBROWSER_Selected,RAListReqBrowserObj,(ULONG *)&sel);
+ node=GetNodeAtIndex(sel);
+ return(node ? (void *)node : LREQRET_NOSELECT);
+}
 
- switch (result) {
+/* ReAction list requester event handler; returns TRUE when requester should close */
+static BOOL HandleRAListReqEvent(Object *windowObj, ULONG result, UWORD code)
+{
+ (void)windowObj;
+ (void)code;
+
+ switch (result & WMHI_CLASSMASK) {
   case WMHI_CLOSEWINDOW:
    SubWindowRAReturnData=LREQRET_CANCEL;
-   return TRUE;
+   return(TRUE);
 
   case WMHI_GADGETUP:
-   switch (code) {
+   switch (result & WMHI_GADGETMASK) {
     case GAD_OK:
-     sel=-1;
-     if (RAListReqBrowserObj)
-      GetAttr(LISTBROWSER_Selected,RAListReqBrowserObj,(ULONG *)&sel);
-     node=GetNodeAtIndex(sel);
-     SubWindowRAReturnData=node ? node : LREQRET_NOSELECT;
-     return TRUE;
+     SubWindowRAReturnData=SelectedResult();
+     return(TRUE);
 
     case GAD_CANCEL:
      SubWindowRAReturnData=LREQRET_CANCEL;
-     return TRUE;
+     return(TRUE);
 
     case GAD_LIST: {
      ULONG relEvent;
@@ -108,22 +123,29 @@ BOOL HandleRAListReqEvent(Object *windowObj, ULONG result, UWORD code)
      /* Double-click on list item: close with selection (match original prefs) */
      relEvent=0;
      if (RAListReqBrowserObj)
-      GetAttr(LISTBROWSER_RelEvent,RAListReqBrowserObj,(ULONG *)&relEvent);
+      GetAttr(LISTBROWSER_RelEvent,RAListReqBrowserObj,&relEvent);
      if (relEvent==LBRE_DOUBLECLICK) {
-      sel=-1;
-      if (RAListReqBrowserObj)
-       GetAttr(LISTBROWSER_Selected,RAListReqBrowserObj,(ULONG *)&sel);
-      node=GetNodeAtIndex(sel);
-      SubWindowRAReturnData=node ? node : LREQRET_NOSELECT;
-      return TRUE;
+      SubWindowRAReturnData=SelectedResult();
+      return(TRUE);
      }
      break;
     }
    }
    break;
+
+  case WMHI_VANILLAKEY:
+   switch (MatchVanillaKey((UBYTE)(result & WMHI_KEYMASK),KeyArray)) {
+    case KEY_OK:
+     SubWindowRAReturnData=SelectedResult();
+     return(TRUE);
+    case KEY_CANCEL:
+     SubWindowRAReturnData=LREQRET_CANCEL;
+     return(TRUE);
+   }
+   break;
  }
 
- return FALSE;
+ return(FALSE);
 }
 
 /* Init list requester (no layout calc needed for ReAction) */
@@ -132,6 +154,10 @@ void InitListRequester(UWORD left, UWORD fheight)
  (void)left;
  (void)fheight;
  NewList(&listReqBrowserList);
+
+ KeyArray[KEY_OK]      =FindVanillaKey(AppStrings[MSG_WINDOW_OK_GAD]);
+ KeyArray[KEY_CANCEL]  =FindVanillaKey(AppStrings[MSG_WINDOW_CANCEL_GAD]);
+ KeyArray[KEY_CANCEL+1]='\0';
 }
 
 /* Open list requester (ReAction) */
@@ -139,6 +165,8 @@ BOOL OpenListRequester(ULONG type, struct Window *oldwindow)
 {
  Object *layout;
  struct Window *w;
+
+ if (RAListReqWindowObj) return(FALSE);
 
  switch (type) {
   case LISTREQ_EXEC:  CurrentList=&ObjectLists[TMOBJTYPE_EXEC];
@@ -157,7 +185,7 @@ BOOL OpenListRequester(ULONG type, struct Window *oldwindow)
                       ListReqTitle=AppStrings[MSG_LISTREQ_TITLE_PUBSCREEN];
                       break;
   default:
-   return FALSE;
+   return(FALSE);
  }
 
  BuildListReqBrowserList();
@@ -177,16 +205,19 @@ BOOL OpenListRequester(ULONG type, struct Window *oldwindow)
    StartMember,ButtonObject,GA_ID,GAD_OK,GA_RelVerify,TRUE,GA_Text,AppStrings[MSG_WINDOW_OK_GAD],ButtonEnd,
    StartMember,ButtonObject,GA_ID,GAD_CANCEL,GA_RelVerify,TRUE,GA_Text,AppStrings[MSG_WINDOW_CANCEL_GAD],ButtonEnd,
   EndGroup,
+  CHILD_WeightedHeight,0,
  EndGroup;
 
  if (!layout) {
+  RAListReqBrowserObj=NULL;
   FreeListReqBrowserList();
-  return FALSE;
+  return(FALSE);
  }
 
  RAListReqWindowObj=WindowObject,
   WA_PubScreen,PublicScreen,
   WA_Flags,WFLG_CLOSEGADGET|WFLG_DRAGBAR|WFLG_DEPTHGADGET|WFLG_RMBTRAP|WFLG_ACTIVATE,
+  WA_IDCMP,IDCMP_CLOSEWINDOW|IDCMP_GADGETUP|IDCMP_VANILLAKEY,
   WA_Title,ListReqTitle,
   WINDOW_RefWindow,oldwindow,
   WINDOW_Position,WPOS_CENTERWINDOW,
@@ -195,8 +226,9 @@ BOOL OpenListRequester(ULONG type, struct Window *oldwindow)
 
  if (!RAListReqWindowObj) {
   DisposeObject(layout);
+  RAListReqBrowserObj=NULL;
   FreeListReqBrowserList();
-  return FALSE;
+  return(FALSE);
  }
 
  if (!(w=(struct Window *)RA_OpenWindow(RAListReqWindowObj))) {
@@ -204,19 +236,20 @@ BOOL OpenListRequester(ULONG type, struct Window *oldwindow)
   RAListReqWindowObj=NULL;
   RAListReqBrowserObj=NULL;
   FreeListReqBrowserList();
-  return FALSE;
+  return(FALSE);
  }
 
  CurrentWindow=w;
  SubWindowPort=w->UserPort;
+ SubWindowHandler=NULL;
  SubWindowRAObject=RAListReqWindowObj;
  SubWindowRAHandler=HandleRAListReqEvent;
  SubWindowRACloseFunc=CloseRAListRequester;
 
- return TRUE;
+ return(TRUE);
 }
 
-/* Close list requester (called when already closed via RA path; no-op if RA, else for compatibility) */
+/* Close list requester directly (not via the main loop); clears sub-window state */
 void CloseListRequester(void)
 {
  if (RAListReqWindowObj) {
@@ -228,9 +261,9 @@ void CloseListRequester(void)
  }
 }
 
-/* Stub for compatibility with code expecting GadTools list requester IDCMP handler */
+/* The ReAction list requester is driven by HandleRAListReqEvent() */
 void *HandleListRequesterIDCMP(struct IntuiMessage *msg)
 {
  (void)msg;
- return NULL;
+ return(NULL);
 }

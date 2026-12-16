@@ -27,12 +27,20 @@
 #define G_SEL_OK     3
 #define G_SEL_CANCEL 4
 
+/* Gadget vanilla key data */
+#define KEY_NAME   0
+#define KEY_OBJECT 1
+#define KEY_OK     2
+#define KEY_CANCEL 3
+static char KeyArray[KEY_CANCEL+2];
+
 static struct WBArg *CurrentWBArg;
 static ULONG SelectAction;
 static ULONG OldSelAction;
 
 /* ReAction window and gadget object pointers */
 static Object *RASelectWindowObj;
+static Object *RASelectLayout;
 static Object *SelNameStrObj;
 static Object *SelTypeChooserObj;
 static struct List *SelectChooserLabels;
@@ -138,7 +146,7 @@ static void *OKGadgetFuncWithName(char *name)
 }
 
 /* Called from main loop when ReAction select window is closed; disposes window and frees WBArg */
-void CloseRASelectWindow(void)
+static void CloseRASelectWindow(void)
 {
  if (CurrentWBArg) {
   FreeWBArg(CurrentWBArg);
@@ -148,50 +156,78 @@ void CloseRASelectWindow(void)
   DisposeObject(RASelectWindowObj);
   RASelectWindowObj=NULL;
  }
+ RASelectLayout=NULL;
  SelNameStrObj=NULL;
  SelTypeChooserObj=NULL;
 }
 
-/* ReAction select window event handler; returns TRUE when window should close (main loop will call SubWindowRACloseFunc and UpdateWindow) */
-BOOL HandleRASelectWindowEvent(Object *windowObj, ULONG result, UWORD code)
+/* OK gadget/key: create the nodes from the name in the string gadget */
+static void *SelectOK(void)
 {
  STRPTR namePtr;
- void *rc;
 
- (void)windowObj;
+ namePtr=NULL;
+ if (SelNameStrObj)
+  GetAttr(STRINGA_TextVal,SelNameStrObj,(ULONG *)&namePtr);
+ /* Match original: no empty-name check; pass name or "" (Create*Node use strdup) */
+ return(OKGadgetFuncWithName(namePtr ? (char *)namePtr : ""));
+}
 
- switch (result) {
+/* ReAction select window event handler; returns TRUE when window should close (main loop will call SubWindowRACloseFunc and UpdateWindow) */
+static BOOL HandleRASelectWindowEvent(Object *windowObj, ULONG result, UWORD code)
+{
+ UBYTE key;
+
+ (void)code;
+
+ switch (result & WMHI_CLASSMASK) {
   case WMHI_CLOSEWINDOW:
    SelectAction=OldSelAction;
    SubWindowRAReturnData=(void *)-1;
-   return TRUE;
+   return(TRUE);
 
   case WMHI_GADGETUP:
-   switch (code) {
+   switch (result & WMHI_GADGETMASK) {
     case G_SEL_OK:
-     namePtr=NULL;
-     if (SelNameStrObj)
-      GetAttr(STRINGA_TextVal,SelNameStrObj,(ULONG *)&namePtr);
-     /* Match original: no empty-name check; pass name or "" (Create*Node use strdup) */
-     rc=OKGadgetFuncWithName(namePtr ? namePtr : "");
-     SubWindowRAReturnData=rc;
-     return TRUE;
+     SubWindowRAReturnData=SelectOK();
+     return(TRUE);
 
     case G_SEL_CANCEL:
      SelectAction=OldSelAction;
      SubWindowRAReturnData=(void *)-1;
-     return TRUE;
+     return(TRUE);
 
     case G_SEL_OBJECT:
-     if (SelTypeChooserObj) {
+     if (SelTypeChooserObj)
       GetAttr(CHOOSER_Selected,SelTypeChooserObj,(ULONG *)&SelectAction);
-     }
      break;
+   }
+   break;
+
+  case WMHI_VANILLAKEY:
+   key=(UBYTE)(result & WMHI_KEYMASK);
+   switch (MatchVanillaKey(key,KeyArray)) {
+    case KEY_NAME:   ActivateRAGadget(RASelectLayout,windowObj,SelNameStrObj);
+                     break;
+    case KEY_OBJECT: /* Forward or backward cycle? */
+                     if (islower(key))
+                      SelectAction=(SelectAction+1) % SELACTIONS;
+                     else
+                      SelectAction=(SelectAction>0) ? SelectAction-1 :
+                                                      SELACTIONS-1;
+                     SetRAGadgetAttr(windowObj,SelTypeChooserObj,
+                                     CHOOSER_Selected,SelectAction);
+                     break;
+    case KEY_OK:     SubWindowRAReturnData=SelectOK();
+                     return(TRUE);
+    case KEY_CANCEL: SelectAction=OldSelAction;
+                     SubWindowRAReturnData=(void *)-1;
+                     return(TRUE);
    }
    break;
  }
 
- return FALSE;
+ return(FALSE);
 }
 
 /* Init select window: build chooser labels for object type list */
@@ -211,6 +247,22 @@ void InitSelectWindow(UWORD left, UWORD fheight)
 
  if (SelectChooserLabels) FreeChooserLabels(SelectChooserLabels);
  SelectChooserLabels=ChooserLabelsA(lab);
+
+ /* Init vanilla key array */
+ KeyArray[KEY_NAME]    =FindVanillaKey(AppStrings[IX_WINDOW_NAME_GAD]);
+ KeyArray[KEY_OBJECT]  =FindVanillaKey(AppStrings[IX_SELECTWIN_OBJECT_GAD]);
+ KeyArray[KEY_OK]      =FindVanillaKey(AppStrings[IX_WINDOW_OK_GAD]);
+ KeyArray[KEY_CANCEL]  =FindVanillaKey(AppStrings[IX_WINDOW_CANCEL_GAD]);
+ KeyArray[KEY_CANCEL+1]='\0';
+}
+
+/* Free chooser labels (program exit) */
+void FreeSelectWindow(void)
+{
+ if (SelectChooserLabels) {
+  FreeChooserLabels(SelectChooserLabels);
+  SelectChooserLabels=NULL;
+ }
 }
 
 /* Open select window (ReAction); parent is main window for WINDOW_RefWindow */
@@ -224,7 +276,7 @@ BOOL OpenSelectWindow(struct WBArg *wa, struct Window *parent)
 
  OldSelAction=SelectAction;
 
- layout=VGroupObject,
+ RASelectLayout=layout=VGroupObject,
   LAYOUT_SpaceOuter,TRUE,
   LAYOUT_SpaceInner,TRUE,
   LAYOUT_BevelStyle,BVS_THIN,
@@ -252,6 +304,7 @@ BOOL OpenSelectWindow(struct WBArg *wa, struct Window *parent)
  EndGroup;
 
  if (!layout) {
+  RASelectLayout=NULL;
   FreeWBArg(CurrentWBArg);
   CurrentWBArg=NULL;
   return FALSE;
@@ -260,6 +313,7 @@ BOOL OpenSelectWindow(struct WBArg *wa, struct Window *parent)
  RASelectWindowObj=WindowObject,
   WA_PubScreen,PublicScreen,
   WA_Flags,WFLG_CLOSEGADGET|WFLG_DRAGBAR|WFLG_DEPTHGADGET|WFLG_RMBTRAP|WFLG_ACTIVATE,
+  WA_IDCMP,IDCMP_CLOSEWINDOW|IDCMP_GADGETUP|IDCMP_VANILLAKEY,
   WA_Title,AppStrings[IX_SELECTWIN_TITLE],
   WINDOW_RefWindow,parent,
   WINDOW_Position,WPOS_CENTERWINDOW,
@@ -268,6 +322,7 @@ BOOL OpenSelectWindow(struct WBArg *wa, struct Window *parent)
 
  if (!RASelectWindowObj) {
   DisposeObject(layout);
+  RASelectLayout=NULL;
   FreeWBArg(CurrentWBArg);
   CurrentWBArg=NULL;
   return FALSE;
@@ -276,6 +331,7 @@ BOOL OpenSelectWindow(struct WBArg *wa, struct Window *parent)
  if (!(w=(struct Window *)RA_OpenWindow(RASelectWindowObj))) {
   DisposeObject(RASelectWindowObj);
   RASelectWindowObj=NULL;
+  RASelectLayout=NULL;
   SelNameStrObj=NULL;
   SelTypeChooserObj=NULL;
   FreeWBArg(CurrentWBArg);
@@ -285,14 +341,18 @@ BOOL OpenSelectWindow(struct WBArg *wa, struct Window *parent)
 
  CurrentWindow=w;
  SubWindowPort=w->UserPort;
+ SubWindowHandler=NULL;
  SubWindowRAObject=RASelectWindowObj;
  SubWindowRAHandler=HandleRASelectWindowEvent;
  SubWindowRACloseFunc=CloseRASelectWindow;
 
+ /* Activate name string gadget */
+ ActivateRAGadget(RASelectLayout,RASelectWindowObj,SelNameStrObj);
+
  return TRUE;
 }
 
-/* Stub for compatibility with code that expects GadTools select window IDCMP handler (unused when using ReAction select window) */
+/* The ReAction select window is driven by HandleRASelectWindowEvent() */
 void *HandleSelectWindowIDCMP(struct IntuiMessage *msg)
 {
  (void)msg;

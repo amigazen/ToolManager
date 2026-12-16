@@ -146,6 +146,7 @@ void InitReqButtonGadget(struct Gadget *);
 /* config.c */
 BOOL  ReadConfigFile(char *);
 BOOL  WriteConfigFile(char *);
+BOOL  InstallEnvPrefsFrom(char *source);
 char *GetConfigStr(UBYTE **);
 BOOL  PutConfigStr(char *, UBYTE **);
 
@@ -169,6 +170,7 @@ void         FreeToolsList(struct List *toollist);
 
 /* execwindow.c */
 void         InitExecEditWindow(UWORD, UWORD);
+void         FreeExecEditWindow(void);
 BOOL         OpenExecEditWindow(void *, struct Window *);
 void         UpdateExecEditWindow(void *);
 void         HandleExecEditWindowAppMsg(struct AppMessage *);
@@ -185,9 +187,14 @@ void           DisableGadget(struct Gadget *, struct Window *, BOOL);
 char          *DuplicateBuffer(struct Gadget *);
 char           FindVanillaKey(char *);
 ULONG          MatchVanillaKey(unsigned char, char *);
+char          *DuplicateRAString(Object *);
+struct Window *GetRAWindow(Object *);
+void           ActivateRAGadget(Object *, Object *, Object *);
+void           SetRAGadgetAttr(Object *, Object *, ULONG, ULONG);
 
 /* iconwindow.c */
 void         InitIconEditWindow(UWORD, UWORD);
+void         FreeIconEditWindow(void);
 BOOL         OpenIconEditWindow(void *, struct Window *);
 void         UpdateIconEditWindow(void *);
 void        *HandleIconEditWindowIDCMP(struct IntuiMessage *);
@@ -211,6 +218,7 @@ BOOL         WriteImageNode(struct IFFHandle *, UBYTE *, struct Node *);
 /* listreq.c */
 void  InitListRequester(UWORD, UWORD);
 BOOL  OpenListRequester(ULONG, struct Window *);
+void  CloseListRequester(void);
 void *HandleListRequesterIDCMP(struct IntuiMessage *);
 
 /* locale.c */
@@ -243,13 +251,18 @@ BOOL         WriteMenuNode(struct IFFHandle *, UBYTE *, struct Node *);
 
 /* movewindow.c */
 void  InitMoveWindow(UWORD, UWORD);
+void  FreeMoveWindow(void);
+ULONG GetMoveWindowSignalMask(void);
+void  HandleMoveWindowPort(void);
 void  OpenMoveWindow(struct Window *, struct Gadget *, struct Gadget *);
 void  OpenMoveWindowRA(struct Window *w, Object *xIntObj, Object *yIntObj);
+void  MoveMoveWindowTo(LONG x, LONG y);
 void  CloseMoveWindow(void);
 void *HandleMoveWindowIDCMP(struct IntuiMessage *);
 
 /* selectwindow.c */
 void  InitSelectWindow(UWORD, UWORD);
+void  FreeSelectWindow(void);
 BOOL  OpenSelectWindow(void *, struct Window *);
 void *HandleSelectWindowIDCMP(struct IntuiMessage *);
 
@@ -263,6 +276,7 @@ struct Node *ReadSoundNode(UBYTE *, ULONG);
 BOOL         WriteSoundNode(struct IFFHandle *iff, UBYTE *, struct Node *);
 
 /* window.c */
+void StripIntuiMessages(struct MsgPort *, struct Window *);
 void CloseWindowSafely(struct Window *);
 void DisableWindow(struct Window *, struct Requester *);
 void EnableWindow(struct Window *, struct Requester *, ULONG);
@@ -322,8 +336,12 @@ extern UWORD                 ListViewRows;
 extern UWORD                 WBXOffset;
 extern UWORD                 WBYOffset;
 extern const struct TagItem  DisabledTags[];
-extern const char            PrefsFileName[];
-extern const char            SavePrefsFileName[];
+extern char                  PrefsFileName[TMPREFSPATHLEN];
+extern char                  SavePrefsFileName[TMPREFSPATHLEN];
+
+/* data.c */
+void ResolvePrefsPaths(void);
+BOOL EnsurePrefsDir(char *dirname);
 
 /* AppStrings indices (integer subscript for SAS/C); match locale.c / toolmanager.h order */
 #define IX_WINDOW_NAME_GAD 5
@@ -343,9 +361,11 @@ extern const char            SavePrefsFileName[];
 #define IX_FONTREQ_TITLE 109
 
 /* Global defines */
-#define TMVERSION  "2.2"
-#define TMREVISION "0"
-#define TMCRYEAR   "2026"
+/* $VER and About show TMVERSION "." TMREVISION, i.e. "2.2" */
+#define TMVERSION      "2"
+#define TMREVISION     "2"
+#define TMCRYEAR       "2026"
+#define TMCRYEARORIG   "1990-1996"
 
 #define REQBUTTONWIDTH 20
 #define SGBUFLEN 256

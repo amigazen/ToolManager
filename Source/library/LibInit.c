@@ -175,8 +175,15 @@ static ULONG LibReserved(void)
 /* Set quit flag for handler process */
 __SAVE_DS__ static void QuitToolManager(void)
 {
- /* Set flag */
- if (LibraryPort && !Closing) Closing=TRUE;
+ /* Set flag and wake the handler even when OpenCnt is already 0 (normal
+    after WBStartup has closed the library). LibClose only Signals when
+    OpenCnt drops to 0, which never happens if it was already 0. */
+ if (LibraryPort && !Closing) {
+  Closing=TRUE;
+  if (HandlerTask) {
+   Signal(HandlerTask,SIGBREAKF_CTRL_F);
+  }
+ }
 }
 
 /* Send IPC message */
@@ -294,3 +301,7 @@ __SAVE_DS__ __ASM__ BOOL ChangeTMObjectTagList(__REG__(a0, struct TMHandle *hand
  return(SendIPC(handle));
 }
 
+#ifdef __SASC
+void __regargs __chkabort(void) { }
+void __regargs _CXBRK(void)     { }
+#endif

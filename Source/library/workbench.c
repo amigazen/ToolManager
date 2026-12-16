@@ -45,8 +45,43 @@ BOOL GetWorkbench(void)
 /* Try to close workbench.library */
 void FreeWorkbench(void)
 {
- if (--WBCount==0) {
+ DEBUG_PUTSTR("FreeWorkbench\n");
+
+ if (WBCount>0) {
+  WBCount--;
+ }
+
+ DEBUG_PRINTF("WBCount=%ld\n",WBCount);
+
+ /* Do not CloseLibrary() while objects are still being torn down: Workbench
+    may still be completing RemoveAppWindow and CloseLibrary can wedge the OS. */
+ if (FreeingTMObjects || Closing) {
+  return;
+ }
+
+ if (WBCount==0 && WorkbenchBase) {
+  DEBUG_PUTSTR("CloseLibrary workbench\n");
   CloseLibrary(WorkbenchBase);
+  WorkbenchBase=NULL;
+  WBUseOpenWorkbenchObject=FALSE;
+  WBHaveAppMenuTags=FALSE;
+  WBHaveTitleKey=FALSE;
+ }
+}
+
+/* Final release after AppWindow/AppMenu teardown.
+   CloseLibrary(workbench.library) from the Handler task has frozen the OS
+   on SAS/C builds once docks/CxObjs are gone. Clear our pointer only; do
+   not CloseLibrary here. A leaked open count is preferable to a lockup. */
+void ForceCloseWorkbench(void)
+{
+ DEBUG_PUTSTR("ForceCloseWorkbench\n");
+
+ DrainAppMsgPort();
+
+ WBCount=0;
+ if (WorkbenchBase) {
+  DEBUG_PUTSTR("ForceCloseWorkbench: skip CloseLibrary (exit wedge)\n");
   WorkbenchBase=NULL;
   WBUseOpenWorkbenchObject=FALSE;
   WBHaveAppMenuTags=FALSE;

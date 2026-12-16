@@ -169,13 +169,7 @@ BOOL DeleteTMObjectExec(struct TMObjectExec *tmobj)
 
  /* timer request active? */
  if (tmobj->eo_Link.tml_Active) {
-  struct IORequest *tr=(struct IORequest *) &tmobj->eo_TimerReq;
-
-  /* If timer request still active, abort it */
-  if (!CheckIO(tr)) AbortIO(tr);
-
-  /* Remove timer request */
-  WaitIO(tr);
+  FinishTimerIO((struct IORequest *) &tmobj->eo_TimerReq);
   tmobj->eo_Link.tml_Active=FALSE;
  }
 
@@ -829,8 +823,6 @@ static BOOL StartNetworkProgram(struct TMObjectExec *tmobj)
 /* Input desctription structure for ParseIX() */
 static struct InputXpression ParseBuffer={IX_VERSION};
 
-void kprintf(char *, ...);
-
 /* Create an input event from a Commodities description string */
 static struct InputEvent *CreateInputEvent(struct TMObjectExec *tmobj)
 {
@@ -960,8 +952,8 @@ void ActivateTMObjectExec(struct TMLink *tml, struct AppMessage *msg)
 
   /* Check timer request */
   if (CheckIO(tr)) {
-   /* a) Timer event finished, remove it. */
-   WaitIO(tr);
+   /* a) Timer event finished (handler may already have GetMsg'd). */
+   FinishTimerIO(tr);
    tmobj->eo_Link.tml_Active=FALSE;
 
    /* Start program, no arguments */
@@ -972,8 +964,7 @@ void ActivateTMObjectExec(struct TMLink *tml, struct AppMessage *msg)
   }
   else {
    /* b) user wants to stop last request, abort it */
-   AbortIO(tr);
-   WaitIO(tr);
+   FinishTimerIO(tr);
    tmobj->eo_Link.tml_Active=FALSE;
   }
  }
@@ -982,4 +973,25 @@ void ActivateTMObjectExec(struct TMLink *tml, struct AppMessage *msg)
 
  /* Start program */
  else StartProgram(tmobj,msg);
+}
+
+/* Abort/finish every Exec delay timer before handler CloseDevice on exit. */
+void StopExecObjectTimers(struct TMHandle *handle)
+{
+ struct TMObject *tmobj;
+ struct TMObjectExec *ex;
+
+ if (!handle) {
+  return;
+ }
+
+ tmobj=(struct TMObject *)GetHead(&handle->tmh_ObjectLists[TMOBJTYPE_EXEC]);
+ while (tmobj) {
+  ex=(struct TMObjectExec *)tmobj;
+  if (ex->eo_Link.tml_Active) {
+   FinishTimerIO((struct IORequest *)&ex->eo_TimerReq);
+   ex->eo_Link.tml_Active=FALSE;
+  }
+  tmobj=(struct TMObject *)GetSucc((struct Node *)tmobj);
+ }
 }

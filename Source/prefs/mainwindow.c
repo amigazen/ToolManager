@@ -399,19 +399,27 @@ ULONG OpenMainWindow(UWORD wx, UWORD wy)
  return(0);
 }
 
-/* Close main window */
+/* Close main window. Main owns IDCMPPort (created by OpenWindow); CloseWindow
+   frees it. Not a shared-port case - no CloseWindowSafely/Forbid. */
 void CloseMainWindow(void)
 {
- /* Free resources */
+
  RemoveGList(w,gl,(UWORD) -1);
  if (aw) {
   HandleAppMsg=NULL;
   RemoveAppWindow(aw);
+  aw=NULL;
  }
  ClearMenuStrip(w);
+
  CloseWindow(w);
+ w=NULL;
+ IDCMPPort=NULL;
+
  FreeMenus(mn);
+ mn=NULL;
  FreeGadgets(gl);
+ gl=NULL;
 }
 
 /* Detach list */
@@ -665,21 +673,53 @@ static void CopyGadgetFunc(void)
 static void *SaveGadgetFunc(void)
 {
  void *rc=NULL;
+ BOOL wrote;
+
+ PrefLog("SaveGadgetFunc: begin");
+ DEBUG_PUTSTR("Prefs: SaveGadgetFunc begin\n");
 
  /* Set wait pointer */
+ PrefLog("SaveGadgetFunc: DisableWindow");
  DisableWindow(w,&DummyReq);
 
- /* Save config file */
- if (WriteConfigFile((char *)SavePrefsFileName))
-  if (CopyFile((char *)SavePrefsFileName,(char *)PrefsFileName))
-   rc=(void *) 1;
-  else
-   ConfigWriteError((char *)PrefsFileName);
- else
-  ConfigWriteError((char *)SavePrefsFileName);
+ /* Official ENVARC:ToolManager/... then copy to ENV:ToolManager/... (notify). */
+ PrefLog("SaveGadgetFunc: EnsurePrefsDir");
+ if (!EnsurePrefsDir(TMPREFSSAVE_DIR) || !EnsurePrefsDir(TMPREFSUSE_DIR)) {
+  PrefLog("SaveGadgetFunc: EnsurePrefsDir FAIL");
+  ConfigWriteError((char *)TMPREFSSAVE);
+ } else {
+  PrefLog("SaveGadgetFunc: WriteConfigFile ENVARC official");
+  DEBUG_PRINTF("Prefs: WriteConfigFile('%s')\n",(char *)TMPREFSSAVE);
+  wrote=WriteConfigFile((char *)TMPREFSSAVE);
+  PrefLogU("SaveGadgetFunc: WriteConfigFile ENVARC rc", (ULONG)wrote);
+  DEBUG_PRINTF("Prefs: WriteConfigFile -> %ld\n",(ULONG)wrote);
+  if (wrote) {
+   PrefLog("SaveGadgetFunc: CopyFile ENVARC->ENV (triggers notify)");
+   if (CopyFile((char *)TMPREFSSAVE,(char *)TMPREFSUSE)) {
+    strcpy(SavePrefsFileName,TMPREFSSAVE);
+    strcpy(PrefsFileName,TMPREFSUSE);
+    PrefLog("SaveGadgetFunc: mirror legacy");
+    CopyFile((char *)TMPREFSUSE,(char *)TMPREFSUSE_OLD);
+    PrefLog("SaveGadgetFunc: CopyFile OK");
+    DEBUG_PUTSTR("Prefs: SaveGadgetFunc OK\n");
+    rc=(void *) 1;
+   } else {
+    PrefLog("SaveGadgetFunc: CopyFile FAIL");
+    DEBUG_PUTSTR("Prefs: CopyFile to PrefsFileName failed\n");
+    ConfigWriteError((char *)TMPREFSUSE);
+   }
+  } else {
+   PrefLog("SaveGadgetFunc: WriteConfigFile ENVARC FAIL");
+   DEBUG_PUTSTR("Prefs: WriteConfigFile to SavePrefsFileName failed\n");
+   ConfigWriteError((char *)TMPREFSSAVE);
+  }
+ }
 
  /* Remove wait pointer */
+ PrefLog("SaveGadgetFunc: EnableWindow");
  EnableWindow(w,&DummyReq,WINDOW_IDCMP);
+ PrefLog("SaveGadgetFunc: end");
+ DEBUG_PUTSTR("Prefs: SaveGadgetFunc end\n");
  return(rc);
 }
 
@@ -687,33 +727,91 @@ static void *SaveGadgetFunc(void)
 static void *UseGadgetFunc(void)
 {
  void *rc=NULL;
+ BOOL wrote;
+
+ PrefLog("UseGadgetFunc: begin");
+ DEBUG_PUTSTR("Prefs: UseGadgetFunc begin\n");
 
  /* Set wait pointer */
+ PrefLog("UseGadgetFunc: DisableWindow");
  DisableWindow(w,&DummyReq);
 
- /* Save config file */
- if (WriteConfigFile((char *)PrefsFileName))
-  rc=(void *) 1;
- else
-  ConfigWriteError((char *)PrefsFileName);
+ /* Official ENV:ToolManager/toolmanager.prefs - notify fires on Close(). */
+ PrefLog("UseGadgetFunc: EnsurePrefsDir ENV");
+ if (!EnsurePrefsDir(TMPREFSUSE_DIR)) {
+  PrefLog("UseGadgetFunc: EnsurePrefsDir FAIL");
+  ConfigWriteError((char *)TMPREFSUSE);
+ } else {
+  PrefLog("UseGadgetFunc: WriteConfigFile ENV official");
+  DEBUG_PRINTF("Prefs: WriteConfigFile('%s')\n",(char *)TMPREFSUSE);
+  wrote=WriteConfigFile((char *)TMPREFSUSE);
+  PrefLogU("UseGadgetFunc: WriteConfigFile ENV rc", (ULONG)wrote);
+  DEBUG_PRINTF("Prefs: WriteConfigFile -> %ld\n",(ULONG)wrote);
+  if (wrote) {
+   strcpy(PrefsFileName,TMPREFSUSE);
+   /* Mirror to legacy so a commodity still watching ENV:ToolManager.prefs
+      gets a notify and reloads (then switches to the official file). */
+   PrefLog("UseGadgetFunc: mirror legacy");
+   CopyFile((char *)TMPREFSUSE,(char *)TMPREFSUSE_OLD);
+   PrefLog("UseGadgetFunc: WriteConfigFile OK (notify may be in flight)");
+   DEBUG_PUTSTR("Prefs: UseGadgetFunc OK\n");
+   rc=(void *) 1;
+  } else {
+   PrefLog("UseGadgetFunc: WriteConfigFile FAIL");
+   DEBUG_PUTSTR("Prefs: WriteConfigFile to PrefsFileName failed\n");
+   ConfigWriteError((char *)TMPREFSUSE);
+  }
+ }
 
  /* Remove wait pointer */
+ PrefLog("UseGadgetFunc: EnableWindow");
  EnableWindow(w,&DummyReq,WINDOW_IDCMP);
+ PrefLog("UseGadgetFunc: end");
+ DEBUG_PUTSTR("Prefs: UseGadgetFunc end\n");
  return(rc);
 }
 
 /* Test gadget function */
 static void TestGadgetFunc(void)
 {
+ BOOL wrote;
+
+ PrefLog("TestGadgetFunc: begin");
+ DEBUG_PUTSTR("Prefs: TestGadgetFunc begin\n");
+
  /* Set wait pointer */
+ PrefLog("TestGadgetFunc: DisableWindow");
  DisableWindow(w,&DummyReq);
 
- /* Save config file */
- if (!WriteConfigFile((char *)PrefsFileName))
-  ConfigWriteError((char *)PrefsFileName);
+ /* Same official ENV write as Use; window stays open. */
+ PrefLog("TestGadgetFunc: EnsurePrefsDir ENV");
+ if (!EnsurePrefsDir(TMPREFSUSE_DIR)) {
+  PrefLog("TestGadgetFunc: EnsurePrefsDir FAIL");
+  ConfigWriteError((char *)TMPREFSUSE);
+ } else {
+  PrefLog("TestGadgetFunc: WriteConfigFile ENV official");
+  DEBUG_PRINTF("Prefs: WriteConfigFile('%s')\n",(char *)TMPREFSUSE);
+  wrote=WriteConfigFile((char *)TMPREFSUSE);
+  PrefLogU("TestGadgetFunc: WriteConfigFile ENV rc", (ULONG)wrote);
+  DEBUG_PRINTF("Prefs: WriteConfigFile -> %ld\n",(ULONG)wrote);
+  if (!wrote) {
+   PrefLog("TestGadgetFunc: WriteConfigFile FAIL");
+   DEBUG_PUTSTR("Prefs: WriteConfigFile failed\n");
+   ConfigWriteError((char *)TMPREFSUSE);
+  } else {
+   strcpy(PrefsFileName,TMPREFSUSE);
+   PrefLog("TestGadgetFunc: mirror legacy");
+   CopyFile((char *)TMPREFSUSE,(char *)TMPREFSUSE_OLD);
+   PrefLog("TestGadgetFunc: WriteConfigFile OK (notify may be in flight)");
+   DEBUG_PUTSTR("Prefs: TestGadgetFunc OK (window stays open)\n");
+  }
+ }
 
  /* Remove wait pointer */
+ PrefLog("TestGadgetFunc: EnableWindow");
  EnableWindow(w,&DummyReq,WINDOW_IDCMP);
+ PrefLog("TestGadgetFunc: end");
+ DEBUG_PUTSTR("Prefs: TestGadgetFunc end\n");
 }
 
 /* Handle main window IDCMP events */
@@ -880,11 +978,19 @@ void *HandleMainWindowIDCMP(struct IntuiMessage *msg)
                       AttachObjectList();
                      }
                      break;
-    case GAD_SAVE:   closewindow=SaveGadgetFunc();
+    case GAD_SAVE:   PrefLog("MainIDCMP: GAD_SAVE");
+                     closewindow=SaveGadgetFunc();
+                     PrefLogU("MainIDCMP: GAD_SAVE done close",
+                              (ULONG)closewindow);
                      break;
-    case GAD_USE:    closewindow=UseGadgetFunc();
+    case GAD_USE:    PrefLog("MainIDCMP: GAD_USE");
+                     closewindow=UseGadgetFunc();
+                     PrefLogU("MainIDCMP: GAD_USE done close",
+                              (ULONG)closewindow);
                      break;
-    case GAD_TEST:   TestGadgetFunc();
+    case GAD_TEST:   PrefLog("MainIDCMP: GAD_TEST");
+                     TestGadgetFunc();
+                     PrefLog("MainIDCMP: GAD_TEST done");
                      break;
     case GAD_CANCEL: if (!UpdateWindow) closewindow=(void *) 1;
                      break;
@@ -920,11 +1026,19 @@ void *HandleMainWindowIDCMP(struct IntuiMessage *msg)
                      break;
     case KEY_COPY:   CopyGadgetFunc();
                      break;
-    case KEY_SAVE:   closewindow=SaveGadgetFunc();
+    case KEY_SAVE:   PrefLog("MainIDCMP: KEY_SAVE");
+                     closewindow=SaveGadgetFunc();
+                     PrefLogU("MainIDCMP: KEY_SAVE done close",
+                              (ULONG)closewindow);
                      break;
-    case KEY_USE:    closewindow=UseGadgetFunc();
+    case KEY_USE:    PrefLog("MainIDCMP: KEY_USE");
+                     closewindow=UseGadgetFunc();
+                     PrefLogU("MainIDCMP: KEY_USE done close",
+                              (ULONG)closewindow);
                      break;
-    case KEY_TEST:   TestGadgetFunc();
+    case KEY_TEST:   PrefLog("MainIDCMP: KEY_TEST");
+                     TestGadgetFunc();
+                     PrefLog("MainIDCMP: KEY_TEST done");
                      break;
     case KEY_CANCEL: if (!UpdateWindow) closewindow=(void *) 1;
                      break;
@@ -1003,10 +1117,13 @@ void *HandleMainWindowIDCMP(struct IntuiMessage *msg)
                          }
                          break;
       case MENU_ABOUT:   es.es_TextFormat="ToolManager " TMVERSION "."
-                                          TMREVISION " (" __COMMODORE_DATE__
-                                          ")\nFreely distributable\n"
-                                          "ù " TMCRYEAR "  Stefan Becker";
-                         es.es_GadgetFormat=AppStrings[IX_FILEREQ_CANCEL_GAD];
+                                          TMREVISION " " __COMMODORE_DATE__
+                                          "\n\n"
+                                          "(c) " TMCRYEARORIG
+                                          " Stefan Becker\n"
+                                          "(c) " TMCRYEAR
+                                          " amigazen project\n\n";
+                         es.es_GadgetFormat=AppStrings[IX_FILEREQ_OK_GAD];
 
                          /* Disable window */
                          DisableWindow(w,&DummyReq);
@@ -1090,8 +1207,10 @@ void *HandleMainWindowIDCMP(struct IntuiMessage *msg)
    break;
  }
 
- /* Close Window? */
- if (closewindow) GT_ReplyIMsg(msg);
+ /* Close Window? Reply here; main.c must not reply again. */
+ if (closewindow) {
+  GT_ReplyIMsg(msg);
+ }
 
  return(closewindow);
 }
@@ -1108,16 +1227,11 @@ void UpdateAppMainWindow(void *data)
   CurrentOrd=-1;
  }
 
- /* Activate Gadgets */
  DisableObjectGadgets(CurrentNode==NULL);
-
- /* Attach object list */
  AttachObjectList();
 
- /* Enable window */
  EnableWindow(w,&DummyReq,WINDOW_IDCMP);
 
- /* Restore update function pointer */
  UpdateWindow=NULL;
  CurrentWindow=w;
 }
@@ -1126,6 +1240,7 @@ void UpdateAppMainWindow(void *data)
 /* Update main window (after an edit window has closed) */
 void UpdateMainWindow(void *data)
 {
+
  /* Detach object list */
  DetachObjectList();
 
@@ -1177,16 +1292,12 @@ void UpdateMainWindow(void *data)
   }
  }
 
- /* Activate Gadgets */
  DisableObjectGadgets(CurrentNode==NULL);
 
- /* Attach object list */
  AttachObjectList();
 
- /* Enable window */
  EnableWindow(w,&DummyReq,WINDOW_IDCMP);
 
- /* Restore update function pointer */
  UpdateWindow=NULL;
  CurrentWindow=w;
 }

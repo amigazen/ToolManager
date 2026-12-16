@@ -2,14 +2,14 @@
 # SAS/C smakefile for ToolManager library (toolmanager.library).
 # Run from Source/library: smake
 # Builds shared library from C sources and libasm.a (ROMTag, dummy entry).
-# Include path: Programmers/include and optionally network include.
-# For debug build add DEFINE DEBUG=1 to opts.
 #
-# Add network include path if building with network support
+# Serial debug (debug.lib): DEFINE DEBUG=1 in SCOPTIONS (already set).
+#
 inc = //SDK/include
+
 opts = NOLINK INCLUDEDIR=$(inc) INCLUDEDIR=/ INCLUDEDIR=/locale 
 
-ldlibs = lib:sc.lib lib:amiga.lib lib:debug.lib 
+ldlibs = lib:sc.lib lib:amiga.lib lib:debug.lib
 
 lib_c_objs = LibInit.o handler.o data.o tmhandle.o objects.o execobj.o imageobj.o\
  soundobj.o menuobj.o iconobj.o dockobj.o accessobj.o rexx.o workbench.o readiff.o\
@@ -62,7 +62,7 @@ dtsound.o: dtsound.c ToolManagerLib.h
 	sc $(opts) dtsound.c
 hotkey.o: hotkey.c ToolManagerLib.h
 	sc $(opts) hotkey.c
-locale.o: locale.c ToolManagerLib.h
+locale.o: locale.c ToolManagerLib.h /locale/toolmanager.h
 	sc $(opts) locale.c
 safety.o: safety.c ToolManagerLib.h
 	sc $(opts) safety.c
@@ -73,4 +73,4 @@ clean:
 	-delete \#?.o $(dest) quiet
 
 install:
-	-copy $(dest) /SYS/libs/$(dest) clone
+	-copy $(dest) //SYS/libs/$(dest) clone

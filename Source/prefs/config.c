@@ -41,6 +41,11 @@ WriteNodeFuncPtr WriteNodeFunctions[TMOBJTYPES]={
                                                  WriteAccessNode
                                                 };
 
+/* Names for debug logging in WriteConfigFile */
+static const char CfgTypeNames[TMOBJTYPES][7]={
+ "EXEC","IMAGE","SOUND","MENU","ICON","DOCK","ACCESS"
+};
+
 /* Read config file */
 BOOL ReadConfigFile(char *filename)
 {
@@ -163,37 +168,45 @@ BOOL ReadConfigFile(char *filename)
  return(rc);
 }
 
-/* Write config file */
-BOOL WriteConfigFile(char *filename)
+/* Write IFF prefs data to an open destination path (may truncate on open) */
+static BOOL WriteConfigFileInner(char *filename)
 {
  UBYTE *configbuf;
  BOOL rc=FALSE;
 
- DEBUG_PRINTF("write config to '%s'\n",filename);
+ PrefLog("WriteConfig: begin");
+ PrefLog(filename ? filename : "(null)");
+ DEBUG_PRINTF("Prefs: write config to '%s'\n",filename);
 
  /* Allocate memory for config buffer */
  if (configbuf=malloc(BUFSIZE)) {
   struct IFFHandle *iff;
 
   ConfigBufferLimit = configbuf + BUFSIZE;
-  DEBUG_PRINTF("config buffer: 0x%08lx\n",configbuf);
+  PrefLogU("WriteConfig: buffer", (ULONG)configbuf);
+  DEBUG_PRINTF("Prefs: config buffer 0x%08lx limit 0x%08lx\n",
+               (ULONG)configbuf,(ULONG)ConfigBufferLimit);
 
   /* Allocate IFF handle */
   if (iff=AllocIFF()) {
 
-   DEBUG_PRINTF("IFF Handle: 0x%08lx\n",iff);
+   PrefLogU("WriteConfig: AllocIFF", (ULONG)iff);
+   DEBUG_PRINTF("Prefs: IFF Handle 0x%08lx\n",(ULONG)iff);
 
-   /* Open IFF File */
+   /* Open IFF File - truncates; notify may fire here for ENV: */
+   PrefLog("WriteConfig: Open MODE_NEWFILE");
    if (iff->iff_Stream=Open(filename,MODE_NEWFILE)) {
     /* Init IFF handle */
     InitIFFasDOS(iff);
 
-    DEBUG_PRINTF("IFF Stream: 0x%08lx\n",iff->iff_Stream);
+    PrefLogU("WriteConfig: stream", (ULONG)iff->iff_Stream);
+    DEBUG_PRINTF("Prefs: IFF Stream 0x%08lx\n",(ULONG)iff->iff_Stream);
 
     /* Open IFF handle */
     if (!OpenIFF(iff,IFFF_WRITE)) {
 
-     DEBUG_PRINTF("IFF open\n",0);
+     PrefLog("WriteConfig: OpenIFF WRITE ok");
+     DEBUG_PUTSTR("Prefs: IFF write opened\n");
 
      /* Push FORM IFF chunk */
      if (!PushChunk(iff,ID_PREF,ID_FORM,IFFSIZE_UNKNOWN)) {
@@ -211,33 +224,106 @@ BOOL WriteConfigFile(char *filename)
       if (rc) {
        ULONG i;
 
+       PrefLog("WriteConfig: writing object chunks");
+       DEBUG_PUTSTR("Prefs: writing object chunks\n");
+
        /* No, scan all object lists */
        for (i=0; (i<TMOBJTYPES) && rc; i++) {
         struct Node *node=GetHead(&ObjectLists[i]);
         WriteNodeFuncPtr wnfp=WriteNodeFunctions[i];
+        ULONG count=0;
 
+        PrefLog(CfgTypeNames[i]);
         /* Scan list */
         while (node && rc) {
-         /* Convert node into IFF chunk */
-         rc=(*wnfp)(iff,configbuf,node);
+         BOOL wrc;
 
-         /* Get next node */
+         PrefLogU("WriteConfig: node", (ULONG)node);
+         DEBUG_PRINTF("Prefs: write %s node 0x%08lx '%s'\n",
+                      CfgTypeNames[i],(ULONG)node,
+                      node->ln_Name ? node->ln_Name : "(null)");
+         wrc=(*wnfp)(iff,configbuf,node);
+         PrefLogU("WriteConfig: WriteNode rc", (ULONG)wrc);
+         DEBUG_PRINTF("Prefs: write %s -> %ld\n",CfgTypeNames[i],
+                      (ULONG)wrc);
+         if (!wrc) {
+          PrefLog("WriteConfig: WriteNode FAIL");
+          DEBUG_PUTSTR("Prefs: WriteNode failed\n");
+         }
+         rc=wrc;
+         count++;
          node=GetSucc(node);
         }
+        PrefLogU("WriteConfig: type count", count);
+        DEBUG_PRINTF("Prefs: wrote %ld %s object(s)\n",count,CfgTypeNames[i]);
        }
+      } else {
+       PrefLog("WriteConfig: PRHD FAIL");
+       DEBUG_PUTSTR("Prefs: PRHD chunk write failed\n");
       }
+     } else {
+      PrefLog("WriteConfig: PushChunk FORM FAIL");
+      DEBUG_PUTSTR("Prefs: PushChunk FORM failed\n");
      }
+     PrefLog("WriteConfig: CloseIFF");
      CloseIFF(iff);
+    } else {
+     PrefLog("WriteConfig: OpenIFF WRITE FAIL");
+     DEBUG_PUTSTR("Prefs: OpenIFF write failed\n");
     }
+    /* Close may notify commodity if path is ENV:ToolManager.prefs */
+    PrefLog("WriteConfig: Close stream (notify may fire)");
+    DEBUG_PUTSTR("Prefs: closing ENV stream\n");
     Close(iff->iff_Stream);
+    PrefLog("WriteConfig: stream closed");
 
     /* Clear execution flag */
+    PrefLog("WriteConfig: SetProtection");
     SetProtection(filename,FIBF_EXECUTE);
+    PrefLog("WriteConfig: SetProtection done");
+   } else {
+    PrefLog("WriteConfig: Open MODE_NEWFILE FAIL");
+    DEBUG_PUTSTR("Prefs: Open MODE_NEWFILE failed\n");
    }
+   PrefLog("WriteConfig: FreeIFF");
    FreeIFF(iff);
+  } else {
+   PrefLog("WriteConfig: AllocIFF FAIL");
+   DEBUG_PUTSTR("Prefs: AllocIFF failed\n");
   }
+  PrefLog("WriteConfig: free buffer");
   free(configbuf);
+ } else {
+  PrefLog("WriteConfig: malloc FAIL");
+  DEBUG_PUTSTR("Prefs: malloc config buffer failed\n");
  }
+ PrefLogU("WriteConfig: done rc", (ULONG)rc);
+ DEBUG_PRINTF("Prefs: WriteConfigFileInner done rc=%ld\n",(ULONG)rc);
+ return(rc);
+}
+
+/* Copy completed prefs into official ENV: path (WB USE / CLI USE). */
+BOOL InstallEnvPrefsFrom(char *source)
+{
+ if (!EnsurePrefsDir(TMPREFSUSE_DIR)) {
+  return(FALSE);
+ }
+ if (!CopyFile(source,(char *)TMPREFSUSE)) {
+  return(FALSE);
+ }
+ strcpy(PrefsFileName,TMPREFSUSE);
+ return(TRUE);
+}
+
+/* Write config file (original DICE behaviour: write only; handler reloads
+   via ENV notify when the file changes). */
+BOOL WriteConfigFile(char *filename)
+{
+ BOOL rc;
+
+ DEBUG_PRINTF("Prefs: WriteConfigFile('%s')\n",filename ? filename : "(null)");
+ rc=WriteConfigFileInner(filename);
+ DEBUG_PRINTF("Prefs: WriteConfigFile done rc=%ld\n",(ULONG)rc);
  return(rc);
 }
 

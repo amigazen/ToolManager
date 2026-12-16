@@ -74,47 +74,119 @@ static void FreeIconLibrary(void)
  }
 }
 
-/* Set icon.library global remap screen (V44); call when dock opens/closes (Option B). */
-void IconSetGlobalScreen(struct Screen *screen)
+#ifndef MAKE_ID
+#define MAKE_ID(a,b,c,d) ((((ULONG)(a))<<24)|(((ULONG)(b))<<16)|(((ULONG)(c))<<8)|((ULONG)(d)))
+#endif
+
+/* Peek only - avoid ParseIFF/datatypes on executables and icon paths. */
+static BOOL FileHasFORMHeader(char *name)
 {
- if (IconBase && IconVersion>=44) {
-  struct TagItem tag[2];
-  tag[0].ti_Tag=ICONCTRLA_SetGlobalScreen;
-  tag[0].ti_Data=(ULONG)screen;
-  tag[1].ti_Tag=TAG_DONE;
-  tag[1].ti_Data=0;
-  IconControlA(NULL,tag);
+ BPTR fh;
+ ULONG id;
+ BOOL isform;
+
+ isform=FALSE;
+ if (!name) {
+  return(FALSE);
  }
+ fh=Open(name,MODE_OLDFILE);
+ if (fh) {
+  if (Read(fh,&id,4)==4) {
+   if (id==MAKE_ID('F','O','R','M')) {
+    isform=TRUE;
+   }
+  }
+  Close(fh);
+ }
+ return(isform);
 }
 
-/* Remap a palette-mapped icon for the given screen and update link size (V44). */
-void LayoutIconForImageLink(struct TMLinkImage *tmli, struct Screen *screen)
+/* Load via icon.library into tmobj; returns TRUE if io_Data set. */
+static BOOL LoadImageAsIcon(struct TMObjectImage *tmobj, struct Screen *icon_screen)
 {
- struct TMObjectImage *tmobj;
- ULONG flags;
- BOOL ok;
+ struct DiskObject *dobj;
+ struct Rectangle rect;
+ struct Image *img;
+ struct TagItem gettags[3];
 
- if (!IconBase || IconVersion<44 || !tmli || !tmli->tmli_Link.tml_Linked || !screen)
-  return;
- if (tmli->tmli_Link.tml_Linked->tmo_Type!=TMOBJTYPE_IMAGE)
-  return;
- tmobj=(struct TMObjectImage *)tmli->tmli_Link.tml_Linked;
- flags=tmobj->io_Flags;
+ if (!GetIconLibrary()) {
+  return(FALSE);
+ }
 
- /* Only DiskObject-based icons are valid for LayoutIconA/GetIconRectangleA here. */
- if (!(flags&IO_UseDrawIconState) || !(flags&IO_DiskObj) || !tmobj->io_Data)
-  return;
+ if (IconVersion>=44) {
+  LONG n;
 
- ok=LayoutIconA((struct DiskObject *)tmobj->io_Data,screen,NULL) ? TRUE : FALSE;
-
- if (ok) {
-  struct Rectangle rect;
-  ok=GetIconRectangleA(NULL,(struct DiskObject *)tmobj->io_Data,
-                       NULL,&rect,NULL) ? TRUE : FALSE;
-  if (ok) {
-   tmli->tmli_Width=(UWORD)(rect.MaxX-rect.MinX+1);
-   tmli->tmli_Height=(UWORD)(rect.MaxY-rect.MinY+1);
+  /*
+   * Palette-mapped (NewIcons / ColourIcon) data, remapped inside
+   * GetIconTagList (ICONGETA_RemapIcon defaults to TRUE).
+   *
+   * With a known dock screen, remap to it. Otherwise omit ICONGETA_Screen
+   * so icon.library uses the global screen Workbench set up. Never pass
+   * ICONGETA_Screen=NULL (that disables remapping), never set
+   * ICONCTRLA_SetGlobalScreen (it belongs to Workbench; NULLing it drops
+   * every later icon to the 4-colour default table), and never use
+   * RemapIcon=FALSE + LayoutIconA (crashes inside icon.library on some
+   * setups and leaves GadgetRender NULL until laid out).
+   */
+  n=0;
+  gettags[n].ti_Tag=ICONGETA_GetPaletteMappedIcon;
+  gettags[n].ti_Data=TRUE;
+  n++;
+  if (icon_screen) {
+   gettags[n].ti_Tag=ICONGETA_Screen;
+   gettags[n].ti_Data=(ULONG)icon_screen;
+   n++;
   }
+  gettags[n].ti_Tag=TAG_DONE;
+  gettags[n].ti_Data=0;
+
+  dobj=GetIconTagList(tmobj->io_File,gettags);
+  if (dobj) {
+   tmobj->io_Data=(struct TMImageData *)dobj;
+   tmobj->io_Flags|=IO_DiskObj|IO_UseDrawIconState;
+   tmobj->io_Normal=NULL;
+   tmobj->io_Selected=NULL;
+   if (GetIconRectangleA(NULL,dobj,NULL,&rect,NULL)) {
+    tmobj->io_XSize=(UWORD)(rect.MaxX-rect.MinX+1);
+    tmobj->io_YSize=(UWORD)(rect.MaxY-rect.MinY+1);
+   } else {
+    tmobj->io_XSize=0;
+    tmobj->io_YSize=0;
+   }
+   return(TRUE);
+  }
+ }
+
+ dobj=GetDiskObject(tmobj->io_File);
+ if (dobj) {
+  img=dobj->do_Gadget.GadgetRender;
+  if (img) {
+   tmobj->io_Data=(struct TMImageData *)dobj;
+   tmobj->io_Flags|=IO_DiskObj;
+   tmobj->io_XSize=img->Width;
+   tmobj->io_YSize=img->Height+1;
+   tmobj->io_Normal=img;
+   tmobj->io_Selected=dobj->do_Gadget.SelectRender;
+   return(TRUE);
+  }
+  FreeDiskObject(dobj);
+ }
+
+ FreeIconLibrary();
+ return(FALSE);
+}
+
+static void SetImageSizeFromTMData(struct TMObjectImage *tmobj)
+{
+ struct Image *img;
+
+ img=&tmobj->io_Data->tmid_Normal;
+ tmobj->io_XSize=img->Width;
+ tmobj->io_YSize=img->Height+1;
+ tmobj->io_Normal=img;
+ img=&tmobj->io_Data->tmid_Selected;
+ if (img->ImageData) {
+  tmobj->io_Selected=img;
  }
 }
 
@@ -153,96 +225,32 @@ struct TMObject *CreateTMObjectImage(struct TMHandle *handle, char *name,
 
   /* File name supplied? */
   if (tmobj->io_File) {
-   /* Yes. Read image data from it */
    BPTR fl;
 
    /* Ignore user supplied data */
    tmobj->io_Data=NULL;
 
-   /* Try to open as IFF file first */
-   if (fl=Lock(tmobj->io_File,ACCESS_READ)) {
-    /* Got it. */
+   fl=Lock(tmobj->io_File,ACCESS_READ);
+   if (fl) {
     UnLock(fl);
 
-    /* Read IFF file */
-    if (tmobj->io_Data=ReadIFFData(tmobj->io_File)) {
-     /* Got an IFF ILBM/ANIM */
-     struct Image *img=&tmobj->io_Data->tmid_Normal;
-
-     tmobj->io_XSize=img->Width;
-     tmobj->io_YSize=img->Height+1;
-     tmobj->io_Normal=img;
-
-     /* Get selected image */
-     img=&tmobj->io_Data->tmid_Selected;
-     if (img->ImageData)
-      tmobj->io_Selected=img;
+    /* Real IFF only - do not ParseIFF tool binaries (was the slow path). */
+    if (FileHasFORMHeader(tmobj->io_File)) {
+     if (tmobj->io_Data=ReadIFFData(tmobj->io_File)) {
+      SetImageSizeFromTMData(tmobj);
+     }
     }
    }
 
-   /* IFF failed: try datatypes.library (e.g. PNG, JPEG, GIF) when available */
-   if (!(tmobj->io_Data) && (tmobj->io_Data=ReadImageViaDataTypes(tmobj->io_File))) {
-    struct Image *img=&tmobj->io_Data->tmid_Normal;
-    tmobj->io_XSize=img->Width;
-    tmobj->io_YSize=img->Height+1;
-    tmobj->io_Normal=img;
-    img=&tmobj->io_Data->tmid_Selected;
-    if (img->ImageData)
-     tmobj->io_Selected=img;
+   /* Dock images are usually icons; try before datatypes. */
+   if (!(tmobj->io_Data)) {
+    LoadImageAsIcon(tmobj,icon_screen);
    }
 
-   /* Got IFF data? No --> Open icon file */
-   if (!(tmobj->io_Data) && GetIconLibrary()) {
-    if (IconVersion>=44) {
-     /* V44: try GetIconTagList for palette-mapped icon and remap to screen */
-     struct TagItem gettags[5];
-     struct DiskObject *dobj;
-     struct Rectangle rect;
-
-     gettags[0].ti_Tag=ICONGETA_GetPaletteMappedIcon;
-     gettags[0].ti_Data=TRUE;
-     gettags[1].ti_Tag=ICONGETA_RemapIcon;
-     gettags[1].ti_Data=TRUE;
-     gettags[2].ti_Tag=ICONGETA_Screen;
-     gettags[2].ti_Data=(ULONG)icon_screen;
-     gettags[3].ti_Tag=TAG_DONE;
-     gettags[3].ti_Data=0;
-
-     dobj=GetIconTagList(tmobj->io_File,gettags);
-     if (dobj) {
-      tmobj->io_Data=(struct TMImageData *)dobj;
-      tmobj->io_Flags|=IO_DiskObj|IO_UseDrawIconState;
-      tmobj->io_Normal=NULL;
-      tmobj->io_Selected=NULL;
-      if (GetIconRectangleA(NULL,dobj,NULL,&rect,NULL)) {
-       tmobj->io_XSize=(UWORD)(rect.MaxX-rect.MinX+1);
-       tmobj->io_YSize=(UWORD)(rect.MaxY-rect.MinY+1);
-      } else {
-       tmobj->io_XSize=0;
-       tmobj->io_YSize=0;
-      }
-     }
-    }
-    /* Fallback: legacy GetDiskObject when V44 path not used or failed */
-    if (!(tmobj->io_Data) && (tmobj->io_Data=(struct TMImageData *)GetDiskObject(tmobj->io_File))) {
-     struct DiskObject *dobj=(struct DiskObject *) tmobj->io_Data;
-     struct Image *img=dobj->do_Gadget.GadgetRender;
-
-     /* Some icons may not have a GadgetRender image; treat as load failure to
-        avoid crashing later when DrawImage() is called. */
-     if (img) {
-      tmobj->io_Flags|=IO_DiskObj;
-      tmobj->io_XSize=img->Width;
-      tmobj->io_YSize=img->Height+1;
-      tmobj->io_Normal=img;
-      tmobj->io_Selected=dobj->do_Gadget.SelectRender;
-     } else {
-      FreeDiskObject(dobj);
-      tmobj->io_Data=NULL;
-     }
-    }
-    if (!tmobj->io_Data)
-     FreeIconLibrary();
+   /* PNG/JPEG/etc. when not IFF and not an icon */
+   if (!(tmobj->io_Data) &&
+       (tmobj->io_Data=ReadImageViaDataTypes(tmobj->io_File))) {
+    SetImageSizeFromTMData(tmobj);
    }
 
    /* All OK? */
@@ -322,6 +330,11 @@ struct TMLink *AllocLinkTMObjectImage(struct TMObjectImage *tmobj)
  return((struct TMLink *)tml);
 }
 
+static struct IORequest *TMTimerReqIO(struct TMTimerReqImage *tmtri)
+{
+ return((struct IORequest *)&tmtri->tmtri_TimerReq.tmtr_Request);
+}
+
 /* Send timer request */
 static void SendTimerRequest(struct TMTimerReqImage *tmtri, BOOL last)
 {
@@ -336,16 +349,69 @@ static void SendTimerRequest(struct TMTimerReqImage *tmtri, BOOL last)
  SendIO((struct IORequest *) tr);
 }
 
-/* Abort timer request */
+/* Finish a timer IORequest without hanging the system.
+   WaitIO() removes the reply node; if the handler already GetMsg'd it,
+   WaitIO()'s Remove() corrupts the port list and locks up the OS.
+   Only WaitIO when still pending; if complete, Remove only when still linked. */
+void FinishTimerIO(struct IORequest *io)
+{
+ if (!io) {
+  return;
+ }
+ if (!CheckIO(io)) {
+  AbortIO(io);
+  WaitIO(io);
+  return;
+ }
+ Forbid();
+ if (io->io_Message.mn_Node.ln_Succ) {
+  Remove(&io->io_Message.mn_Node);
+ }
+ Permit();
+}
+
+/* Abort timer request (animation restart paths). */
 static void AbortTimerRequest(struct TMTimerReqImage *tmtri)
 {
- /* I/O request still active? */
- if (!CheckIO((struct IORequest *) tmtri))
-  /* Yes. Abort it */
-  AbortIO((struct IORequest *) tmtri);
+ FinishTimerIO(TMTimerReqIO(tmtri));
+}
 
- /* Remove request from port */
- WaitIO((struct IORequest *) tmtri);
+/* Reap completed timer replies only. Call after FinishTimerIO on known
+   active requests so CloseDevice/DeleteMsgPort see an idle port. */
+void DiscardPendingTimerIO(void)
+{
+ struct Message *msg;
+ ULONG guard;
+
+ if (!TimerPort) {
+  return;
+ }
+ for (guard=0; guard<256; guard++) {
+  msg=(struct Message *)GetMsg(TimerPort);
+  if (!msg) {
+   break;
+  }
+  (void)msg;
+ }
+}
+
+/* Stop image animation when a dock window is closing. Do not use
+   CallActivateTMObject(IOC_DEACTIVE): that draws to the RastPort after the
+   window may already be going away. */
+void StopImageLinkForClose(struct TMLinkImage *tmli)
+{
+ struct TMTimerReqImage *tmtri;
+
+ if (!tmli) {
+  return;
+ }
+ tmtri=tmli->tmli_Link.tml_Active;
+ if (!tmtri) {
+  return;
+ }
+ FinishTimerIO(TMTimerReqIO(tmtri));
+ FreeMem(tmtri,sizeof(struct TMTimerReqImage));
+ tmli->tmli_Link.tml_Active=NULL;
 }
 
 /* Activate an Image object */
@@ -359,12 +425,25 @@ void ActivateTMObjectImage(struct TMLinkImage *tmli, void *start)
  /* Basic sanity checks */
  if (!tmli) return;
  if (!tmli->tmli_Link.tml_Linked) return;
- if (!tmli->tmli_RastPort) return;
 
  tmobj=(struct TMObjectImage *)tmli->tmli_Link.tml_Linked;
  x=tmli->tmli_LeftEdge;
  y=tmli->tmli_TopEdge;
  st=(ULONG)start;
+
+ /* No RastPort (window closed): still finish a pending timer reply so the
+    handler GetMsg + Activate path cannot leave Active/IO hung across exit. */
+ if (!tmli->tmli_RastPort) {
+  struct TMTimerReqImage *dead;
+
+  dead=(struct TMTimerReqImage *)tmli->tmli_Link.tml_Active;
+  if (dead) {
+   FinishTimerIO(TMTimerReqIO(dead));
+   FreeMem(dead,sizeof(struct TMTimerReqImage));
+   tmli->tmli_Link.tml_Active=NULL;
+  }
+  return;
+ }
 
  /* V44: palette-mapped icon path uses DrawIconStateA only (no planar animation) */
  if (tmobj->io_Flags&IO_UseDrawIconState) {
@@ -374,7 +453,7 @@ void ActivateTMObjectImage(struct TMLinkImage *tmli, void *start)
   if (st==NULL) {
    struct TMTimerReqImage *tmtri=tmli->tmli_Link.tml_Active;
    if (tmtri) {
-    WaitIO((struct IORequest *)tmtri);
+    FinishTimerIO(TMTimerReqIO(tmtri));
     FreeMem(tmtri,sizeof(struct TMTimerReqImage));
     tmli->tmli_Link.tml_Active=NULL;
    }
@@ -397,11 +476,22 @@ void ActivateTMObjectImage(struct TMLinkImage *tmli, void *start)
                       struct TMTimerReqImage *tmtri=tmli->tmli_Link.tml_Active;
                       struct TMImageNode *tmin;
 
-                      if (!tmtri) return;
+                      if (!tmtri) {
+                       return;
+                      }
+
+                      /* Window already closed: complete timer IO without draw */
+                      if (!tmli->tmli_RastPort) {
+                       FinishTimerIO(TMTimerReqIO(tmtri));
+                       FreeMem(tmtri,sizeof(struct TMTimerReqImage));
+                       tmli->tmli_Link.tml_Active=NULL;
+                       return;
+                      }
+
                       tmin=tmtri->tmtri_NextImage;
 
-                      /* Remove timer request */
-                      WaitIO((struct IORequest *) tmtri);
+                      /* Complete timer request (handler may already have GetMsg'd) */
+                      FinishTimerIO(TMTimerReqIO(tmtri));
 
                       /* Draw next picture? */
                       if (tmin) {

@@ -35,8 +35,12 @@ static char YesString[]="Y|Yes";
 /* Open resources */
 static BOOL OpenResources(void)
 {
- if (!(UtilityBase=OpenLibrary("utility.library",47))) return(FALSE);
+ /* V37 is enough for TagItem helpers; V47 wrongly fails on OS 3.1 and can
+    NULL out a base that SAS/C autoopen already filled. */
+ if (!(UtilityBase=OpenLibrary("utility.library",37))) return(FALSE);
  if (!(IFFParseBase=OpenLibrary("iffparse.library",37))) return(FALSE);
+ /* GetDiskObjectNew / FindToolType need icon.library before any WB startup path. */
+ if (!(IconBase=OpenLibrary("icon.library",37))) return(FALSE);
  if (!(PrefsPort=CreateMsgPort())) return(FALSE);
  PrefsPort->mp_Node.ln_Pri=-127;
  PrefsPort->mp_Node.ln_Name=(char *)PrefsPortName;
@@ -65,6 +69,10 @@ static void CloseResources(void)
  if (PrefsPort) {
   RemPort(PrefsPort);
   DeleteMsgPort(PrefsPort);
+ }
+ if (IconBase) {
+  CloseLibrary(IconBase);
+  IconBase=NULL;
  }
  if (IFFParseBase) CloseLibrary(IFFParseBase);
  if (UtilityBase) CloseLibrary(UtilityBase);
@@ -118,6 +126,75 @@ BOOL CopyFile(char *source, char *dest)
  return(rc);
 }
 
+/*
+ * Dispatch every pending event of the current sub-window (edit window,
+ * select window or list requester; ReAction or GadTools).
+ *
+ * Handlers can open a child window (list requester), or close themselves.
+ * In both cases SubWindowPort / SubWindowRAObject change while we are
+ * dispatching, so the state is re-read on every event: after a close
+ * SubWindowPort may be NULL (never GT_GetIMsg(NULL)), and after the parent
+ * is restored by its Update function any events it queued while disabled
+ * are drained here too, even though its signal bit was already consumed.
+ *
+ * Returns FALSE when a window closed with no UpdateWindow function set
+ * (same meaning as in the GadTools prefs: end the program).
+ */
+static BOOL DispatchSubWindows(void)
+{
+ BOOL rc=TRUE;
+
+ while (SubWindowPort) {
+  if (SubWindowRAObject) {
+   /* ReAction sub-window: window.class reads and replies the messages */
+   Object *obj=SubWindowRAObject;
+   ULONG result;
+   UWORD code=0;
+
+   if ((result=RA_HandleInput(obj,&code))==WMHI_LASTMSG) break;
+
+   if (SubWindowRAHandler && (*SubWindowRAHandler)(obj,result,code)) {
+    void *data;
+
+    if (SubWindowRACloseFunc) (*SubWindowRACloseFunc)();
+    SubWindowRAObject=NULL;
+    SubWindowPort=NULL;
+    SubWindowRAHandler=NULL;
+    SubWindowRACloseFunc=NULL;
+    SubWindowHandler=NULL;
+    data=SubWindowRAReturnData;
+    SubWindowRAReturnData=NULL;
+    if (UpdateWindow)
+     (*UpdateWindow)(data);
+    else
+     rc=FALSE;
+   }
+  } else {
+   /* GadTools sub-window on its own Intuition port */
+   struct IntuiMessage *msg;
+   HandleIDCMPFuncPtr func;
+   void *data;
+
+   if (!(func=SubWindowHandler)) break;
+   if (!(msg=GT_GetIMsg(SubWindowPort))) break;
+
+   /* Handlers that return non-NULL already replied the message and
+      closed their window; reply here only when the window stays open. */
+   if (data=(*func)(msg)) {
+    SubWindowPort=NULL;
+    SubWindowHandler=NULL;
+    if (UpdateWindow)
+     (*UpdateWindow)(data);
+    else
+     rc=FALSE;
+   } else
+    GT_ReplyIMsg(msg);
+  }
+ }
+
+ return(rc);
+}
+
 /* Main program */
 static int mainprogram(struct WBArg *wa)
 {
@@ -140,6 +217,11 @@ static int mainprogram(struct WBArg *wa)
   if (((struct Library *)SysBase)->lib_Version>=39)
    OSV39=TRUE;
 
+  /* Official ENV:ToolManager/... or legacy flat ENV:ToolManager.prefs */
+  ResolvePrefsPaths();
+  DEBUG_PRINTF("RAprefs: use prefs '%s'\n",PrefsFileName);
+  DEBUG_PRINTF("RAprefs: save prefs '%s'\n",SavePrefsFileName);
+
   /* Set defaults */
   FromFileName=(char *)PrefsFileName;
   PubScreenName=NULL;
@@ -158,7 +240,7 @@ static int mainprogram(struct WBArg *wa)
     /* USE? */
     if (FindToolType(tt,"USE")) {
      /* Copy From file to preferences file */
-     CopyFile(wa->wa_Name,(char *)PrefsFileName);
+     InstallEnvPrefsFrom(wa->wa_Name);
 
      /* ...and exit */
      FreeDiskObject(dobj);
@@ -242,7 +324,7 @@ static int mainprogram(struct WBArg *wa)
    /* USE? */
    if (cmdlineparams.use) {
     /* Copy From file to preferences file */
-    CopyFile(FromFileName,(char *)PrefsFileName);
+    InstallEnvPrefsFrom(FromFileName);
 
     /* ...and exit */
     CloseResources();
@@ -414,97 +496,60 @@ static int mainprogram(struct WBArg *wa)
 
        /* Open ReAction main window */
        if (IDCMPSignalMask=OpenRAMainWindow(MainWinX,MainWinY)) {
-        ULONG PrefsPortSignalMask,AppMsgPortSignalMask;
+        ULONG PrefsPortSignalMask,AppMsgPortSignalMask,MoveSignalMask;
         ULONG SignalMask;
         BPTR oldcd;
         BOOL notend=TRUE;
         ULONG result;
         UWORD code;
-        struct IntuiMessage *msg;
-        void *handlerData;
 
         raWindowObj=GetRAMainWindowObject();
 
         /* Init signal masks */
         PrefsPortSignalMask=1L << PrefsPort->mp_SigBit;
         AppMsgPortSignalMask=1L << AppMsgPort->mp_SigBit;
+        MoveSignalMask=GetMoveWindowSignalMask();
 
         /* Go to boot directory */
         oldcd=CurrentDir(NULL);
 
-        /* Main event loop: main window (ReAction) + optional GadTools sub-window port */
+        /*
+         * Main event loop. Every window has its own port: the ReAction
+         * main window (IDCMPPort), the current sub-window (SubWindowPort,
+         * changes as windows open/close) and the private move window port.
+         */
         while (notend) {
          ULONG GotSigs;
 
-         SignalMask=IDCMPSignalMask | PrefsPortSignalMask | AppMsgPortSignalMask;
+         SignalMask=IDCMPSignalMask | PrefsPortSignalMask |
+                    AppMsgPortSignalMask | MoveSignalMask;
          if (SubWindowPort)
           SignalMask|=1L << SubWindowPort->mp_SigBit;
 
          /* Wait for messages */
          GotSigs=Wait(SignalMask);
 
-         /* Sub-window (GadTools or ReAction) has events? */
-         if (SubWindowPort && (GotSigs & (1L << SubWindowPort->mp_SigBit))) {
-          if (SubWindowRAObject) {
-           /* ReAction sub-window: drive RA_HandleInput until handler says close */
-           while ((result=RA_HandleInput(SubWindowRAObject,&code))!=WMHI_LASTMSG) {
-            if (SubWindowRAHandler && (*SubWindowRAHandler)(SubWindowRAObject,result,code)) {
-             if (SubWindowRACloseFunc) (*SubWindowRACloseFunc)();
-             SubWindowRAObject=NULL;
-             SubWindowPort=NULL;
-             SubWindowRAHandler=NULL;
-             SubWindowRACloseFunc=NULL;
-             handlerData=SubWindowRAReturnData;
-             SubWindowRAReturnData=NULL;
-             if (UpdateWindow)
-              (*UpdateWindow)(handlerData);
-             else
-              notend=FALSE;
-             break;
-            }
-           }
-          } else {
-           /* GadTools sub-window */
-           while (msg=(struct IntuiMessage *)GT_GetIMsg(SubWindowPort)) {
-            handlerData=(*SubWindowHandler)(msg);
-            if (handlerData) {
-             SubWindowPort=NULL;
-             SubWindowHandler=NULL;
-             if (UpdateWindow)
-              (*UpdateWindow)(handlerData);
-             else
-              notend=FALSE;
-            } else
-             GT_ReplyIMsg(msg);
-           }
-          }
-         }
+         /* Position preview window (private port) */
+         if (GotSigs & MoveSignalMask)
+          HandleMoveWindowPort();
 
-         /* IDCMP event (main port): if ReAction sub-window open it may share this port, process it first */
+         /* Sub-window events (always drained, see DispatchSubWindows) */
+         if (SubWindowPort && !DispatchSubWindows())
+          notend=FALSE;
+
+         /* Main window events. While a sub-window is open the main window
+            is disabled and only gets refresh events. */
          if (GotSigs & IDCMPSignalMask) {
-          if (SubWindowRAObject) {
-           while ((result=RA_HandleInput(SubWindowRAObject,&code))!=WMHI_LASTMSG) {
-            if (SubWindowRAHandler && (*SubWindowRAHandler)(SubWindowRAObject,result,code)) {
-             if (SubWindowRACloseFunc) (*SubWindowRACloseFunc)();
-             SubWindowRAObject=NULL;
-             SubWindowPort=NULL;
-             SubWindowRAHandler=NULL;
-             SubWindowRACloseFunc=NULL;
-             handlerData=SubWindowRAReturnData;
-             SubWindowRAReturnData=NULL;
-             if (UpdateWindow)
-              (*UpdateWindow)(handlerData);
-             else
-              notend=FALSE;
-             break;
-            }
-           }
-          } else {
-           while ((result=RA_HandleInput(raWindowObj,&code))!=WMHI_LASTMSG) {
-            if (HandleRAMainWindowEvent(raWindowObj,result,code))
-             notend=FALSE;
-           }
+          code=0;
+          while ((result=RA_HandleInput(raWindowObj,&code))!=WMHI_LASTMSG) {
+           if (HandleRAMainWindowEvent(raWindowObj,result,code))
+            notend=FALSE;
+           code=0;
           }
+
+          /* The main window may just have opened a sub-window */
+          if (SubWindowPort && !DispatchSubWindows())
+           notend=FALSE;
          }
 
          /* Prefs port signal? */
@@ -527,11 +572,20 @@ static int mainprogram(struct WBArg *wa)
         CurrentDir(oldcd);
 
         /* Close ReAction main window */
+        DEBUG_PUTSTR("RAprefs: exit CloseRAMainWindow\n");
         CloseRAMainWindow();
 
         /* End of program. Clear public screen pointer */
         PublicScreen=NULL;
        }
+
+       /* Private move window port and chooser label lists */
+       DEBUG_PUTSTR("RAprefs: exit free window data\n");
+       FreeMoveWindow();
+       FreeExecEditWindow();
+       FreeIconEditWindow();
+       FreeSelectWindow();
+
        FreeReqButtonImage();
       }
       CloseFont(ScreenFont);

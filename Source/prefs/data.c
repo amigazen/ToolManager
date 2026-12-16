@@ -9,6 +9,7 @@
 #include "ToolManagerConf.h"
 
 struct Library *WorkbenchBase=NULL;
+struct Library *IconBase=NULL;
 char *ProgramName;
 UpdateWindowFuncPtr UpdateWindow=NULL;
 HandleAppMsgFuncPtr HandleAppMsg=NULL;
@@ -44,6 +45,63 @@ UWORD WBYOffset=0;
 const struct TagItem DisabledTags[]={GA_Disabled, TRUE,
                                      TAG_DONE};
 
-/* Preferences file names */
-const char PrefsFileName[]=TMPREFSUSE;
-const char SavePrefsFileName[]=TMPREFSSAVE;
+/* Preferences file names (resolved at startup; writes always use official). */
+char PrefsFileName[TMPREFSPATHLEN]=TMPREFSUSE;
+char SavePrefsFileName[TMPREFSPATHLEN]=TMPREFSSAVE;
+
+/* TRUE if path exists (any object). */
+static BOOL PrefsPathExists(char *name)
+{
+ BPTR lock;
+
+ if (!name || !name[0]) {
+  return(FALSE);
+ }
+ lock=Lock(name,ACCESS_READ);
+ if (!lock) {
+  return(FALSE);
+ }
+ UnLock(lock);
+ return(TRUE);
+}
+
+/* Create ENV:ToolManager or ENVARC:ToolManager when missing. */
+BOOL EnsurePrefsDir(char *dirname)
+{
+ BPTR lock;
+
+ if (!dirname || !dirname[0]) {
+  return(FALSE);
+ }
+ lock=Lock(dirname,ACCESS_READ);
+ if (lock) {
+  UnLock(lock);
+  return(TRUE);
+ }
+ lock=CreateDir(dirname);
+ if (!lock) {
+  return(FALSE);
+ }
+ UnLock(lock);
+ return(TRUE);
+}
+
+/* Prefer official paths; fall back to legacy flat ENV:/ENVARC: names. */
+void ResolvePrefsPaths(void)
+{
+ if (PrefsPathExists(TMPREFSUSE)) {
+  strcpy(PrefsFileName,TMPREFSUSE);
+ } else if (PrefsPathExists(TMPREFSUSE_OLD)) {
+  strcpy(PrefsFileName,TMPREFSUSE_OLD);
+ } else {
+  strcpy(PrefsFileName,TMPREFSUSE);
+ }
+
+ if (PrefsPathExists(TMPREFSSAVE)) {
+  strcpy(SavePrefsFileName,TMPREFSSAVE);
+ } else if (PrefsPathExists(TMPREFSSAVE_OLD)) {
+  strcpy(SavePrefsFileName,TMPREFSSAVE_OLD);
+ } else {
+  strcpy(SavePrefsFileName,TMPREFSSAVE);
+ }
+}

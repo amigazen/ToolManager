@@ -8,11 +8,21 @@
 
 #include <libraries/iffparse.h>
 
-/* ToolManager Preferences File */
-#define TMPREFSVERSION 0                     /* current prefs file version */
-#define TMPREFSNAME    "ToolManager.prefs"   /* file name */
-#define TMPREFSUSE     "ENV:" TMPREFSNAME    /* temporary preferences file */
-#define TMPREFSSAVE    "ENVARC:" TMPREFSNAME /* non-volatile prefs file */
+/* ToolManager Preferences File
+ * Official: ENV:ToolManager/toolmanager.prefs (and ENVARC:...).
+ * Legacy flat ENV:ToolManager.prefs is still read if the new file is absent.
+ */
+#define TMPREFSVERSION 0
+#define TMPREFS_DIRNAME    "ToolManager"
+#define TMPREFS_FILENAME   "toolmanager.prefs"
+#define TMPREFSUSE_DIR     "ENV:" TMPREFS_DIRNAME
+#define TMPREFSSAVE_DIR    "ENVARC:" TMPREFS_DIRNAME
+#define TMPREFSUSE         TMPREFSUSE_DIR "/" TMPREFS_FILENAME
+#define TMPREFSSAVE        TMPREFSSAVE_DIR "/" TMPREFS_FILENAME
+#define TMPREFSUSE_OLD     "ENV:ToolManager.prefs"
+#define TMPREFSSAVE_OLD    "ENVARC:ToolManager.prefs"
+#define TMPREFSNAME        TMPREFS_FILENAME
+#define TMPREFSPATHLEN     64
 
 /* Exec object entry */
 #define ID_TMEX MAKE_ID('T','M','E','X')

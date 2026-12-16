@@ -55,6 +55,7 @@ struct TMObjectDock {
                      ULONG            do_Micros;
                      BOOL             do_DeferClose;
                      BOOL             do_ReOpen;
+                     BOOL             do_CxHidden; /* HideWindow via CXCMD_DISAPPEAR */
                     };
 
 /* do_Flags */
@@ -99,8 +100,83 @@ static char *DupDockString(char *s)
  return(d);
 }
 
+/* Lock the screen that dock icons should be remapped to (Option B).
+   Returns a locked screen or NULL; caller must UnlockPubScreen(NULL, screen). */
+static struct Screen *LockDockRemapScreen(struct TMObjectDock *tmobj)
+{
+ struct Screen *s;
+
+ if (!tmobj) return(NULL);
+
+ /* If a public screen name is configured, use that. Otherwise use default public screen. */
+ if (tmobj->do_PubScreen)
+  s=LockPubScreen(tmobj->do_PubScreen);
+ else
+  s=LockPubScreen(NULL);
+
+ return(s);
+}
+
 /* Library bases */
-struct Library *DiskfontBase;
+struct Library *DiskfontBase=NULL;
+
+/* Commodities Exchange "Inactive" - busy pointer + ignore dock input. */
+static BOOL DockBrokerDisabled=FALSE;
+
+/* Keep diskfont.library open across OpenDockWindow calls. */
+void CloseDiskfontLibrary(void)
+{
+ if (DiskfontBase) {
+  CloseLibrary(DiskfontBase);
+  DiskfontBase=NULL;
+ }
+}
+
+BOOL AreDocksBrokerDisabled(void)
+{
+ return(DockBrokerDisabled);
+}
+
+/* WA_BusyPointer on one dock window (intuition V39+). */
+static void SetDockWindowBusyPointer(struct Window *w, BOOL busy)
+{
+ struct TagItem tags[2];
+
+ if (!w || !IntuitionBase) {
+  return;
+ }
+ if (((struct Library *)IntuitionBase)->lib_Version<39) {
+  return;
+ }
+
+ tags[0].ti_Tag=WA_BusyPointer;
+ tags[0].ti_Data=(ULONG)(busy ? TRUE : FALSE);
+ tags[1].ti_Tag=TAG_DONE;
+ tags[1].ti_Data=0;
+ SetWindowPointerA(w,tags);
+}
+
+/* Apply or clear busy pointer on every open dock. */
+void SetDocksBrokerDisabled(BOOL disabled)
+{
+ struct TMObject *tmobj;
+ struct TMObjectDock *dock;
+
+ DockBrokerDisabled=disabled ? TRUE : FALSE;
+
+ if (!PrivateTMHandle) {
+  return;
+ }
+
+ tmobj=(struct TMObject *)GetHead(&PrivateTMHandle->tmh_ObjectLists[TMOBJTYPE_DOCK]);
+ while (tmobj) {
+  dock=(struct TMObjectDock *)tmobj;
+  if (dock->do_Window && !dock->do_CxHidden) {
+   SetDockWindowBusyPointer(dock->do_Window,DockBrokerDisabled);
+  }
+  tmobj=(struct TMObject *)GetSucc((struct Node *)tmobj);
+ }
+}
 
 /* Forward declarations for dock window helpers (used by ScreenCloseRequest/ScreenOpenRequest) */
 static void CloseDockWindow(struct TMObjectDock *dock);
@@ -120,50 +196,102 @@ static BOOL ValidImageLink(struct TMLinkImage *tmli, struct TMObjectDock *dock)
  return(TRUE);
 }
 
-/* Close a window safely */
+/*
+ * Close a window that shares IDCMPPort with other windows.
+ * Exact CloseWindowSafely() sequence from the intuition.library/CloseWindow
+ * autodoc:
+ *  - Forbid() so Intuition cannot queue new messages for w meanwhile.
+ *  - Strip only w's raw IntuiMessages straight off mp_MsgList with
+ *    Remove()+ReplyMsg(). Never GT_GetIMsg()+PutMsg() other windows'
+ *    messages back: that re-queues GadTools-filtered copies which are then
+ *    filtered and replied twice (memory list corruption).
+ *  - Clear UserPort BEFORE ModifyIDCMP(w,0). With UserPort still set,
+ *    Intuition may DeleteMsgPort() the shared port that the handler and the
+ *    other docks keep using (memory list corruption on the next reload).
+ */
 static void SafeCloseWindow(struct Window *w)
 {
  struct IntuiMessage *msg;
+ struct Node *succ;
 
+ if (!w) {
+  return;
+ }
+
+ TMLogU("SafeCloseWindow: begin", (ULONG)w);
+ DEBUG_PUTSTR("SafeCloseWindow: begin\n");
  DEBUG_PRINTF("SafeCloseWindow: 0x%08lx\n",w);
 
- /* we forbid here to keep out of race conditions with Intuition */
  Forbid();
 
- /* Remove all messsages for this window */
- msg=(struct IntuiMessage *)GetHead(&w->UserPort->mp_MsgList);
- while (msg)
-  /* Does this message point to the window? */
-  if (msg->IDCMPWindow==w) {
-   struct IntuiMessage *nextmsg=(struct IntuiMessage *)GetSucc((struct Node *)msg);
-
-   /* Yes. Remove it from port */
-   Remove((struct Node *) msg);
-
-   /* Reply it */
-   ReplyMsg((struct Message *) msg);
-
-   /* Get pointer to next message */
-   msg=nextmsg;
+ if (w->UserPort) {
+  msg=(struct IntuiMessage *)w->UserPort->mp_MsgList.lh_Head;
+  while ((succ=msg->ExecMessage.mn_Node.ln_Succ)!=NULL) {
+   if (msg->IDCMPWindow==w) {
+    Remove((struct Node *)msg);
+    ReplyMsg((struct Message *)msg);
+   }
+   msg=(struct IntuiMessage *)succ;
   }
-   /* No. Get pointer to next message */
-  else msg=(struct IntuiMessage *)GetSucc((struct Node *)msg);
+ }
 
- /* clear UserPort so Intuition will not free it */
  w->UserPort=NULL;
-
- /* tell Intuition to stop sending more messages */
  ModifyIDCMP(w,0);
 
- /* turn multitasking back on */
  Permit();
 
- DEBUG_PUTSTR("Closing window\n");
-
- /* and really close the window */
+ TMLog("SafeCloseWindow: CloseWindow");
+ DEBUG_PUTSTR("SafeCloseWindow: CloseWindow\n");
  CloseWindow(w);
+ TMLog("SafeCloseWindow: done");
+ DEBUG_PUTSTR("SafeCloseWindow: done\n");
+}
 
- DEBUG_PUTSTR("Window closed\n");
+/* Stop dock anim timers and drain shared IDCMP before deleting objects. */
+void PrepareHandlerForTeardown(struct TMHandle *handle)
+{
+ struct TMObject *tmobj;
+ struct TMObjectDock *dock;
+ struct DockTool *dt;
+ struct IntuiMessage *imsg;
+
+ TMLog("PrepareTeardown: begin");
+ DEBUG_PUTSTR("PrepareHandlerForTeardown\n");
+
+ /* Finish every outstanding timer before CloseDevice (image + exec). */
+ if (handle) {
+  TMLog("PrepareTeardown: stop dock image timers");
+  tmobj=(struct TMObject *)GetHead(&handle->tmh_ObjectLists[TMOBJTYPE_DOCK]);
+  while (tmobj) {
+   dock=(struct TMObjectDock *)tmobj;
+   dt=dock->do_Tools;
+   while (dt) {
+    if (ValidImageLink(dt->dt_ImageLink,dock)) {
+     StopImageLinkForClose(dt->dt_ImageLink);
+    }
+    dt=dt->dt_Next;
+   }
+   tmobj=(struct TMObject *)GetSucc((struct Node *)tmobj);
+  }
+  TMLog("PrepareTeardown: StopExecObjectTimers");
+  StopExecObjectTimers(handle);
+  TMLog("PrepareTeardown: timers stopped");
+ }
+
+ TMLog("PrepareTeardown: drain IDCMP");
+ while ((imsg=GT_GetIMsg(IDCMPPort))!=NULL) {
+  GT_ReplyIMsg(imsg);
+ }
+
+ TMLog("PrepareTeardown: DrainAppMsgPort");
+ DrainAppMsgPort();
+ TMLog("PrepareTeardown: DrainBrokerPort");
+ DrainBrokerPort();
+ TMLog("PrepareTeardown: DrainScreenNotifyPort");
+ DrainScreenNotifyPort();
+
+ TMLog("PrepareTeardown: done");
+ DEBUG_PUTSTR("PrepareHandlerForTeardown done\n");
 }
 
 /* Pattern */
@@ -174,14 +302,13 @@ static void OpenDockWindow(struct TMObjectDock *tmobj, BOOL beep)
 {
  struct Screen *pubsc;
 
+ TMLogU("OpenDockWindow: begin", (ULONG)tmobj);
+
  /* Open on frontmost public screen? */
  if (tmobj->do_Flags & DO_FrontMost) {
   ULONG lock;
 
-  /* Avoid race conditions */
-  Forbid();
-
-  /* Lock IntuitionBase */
+  /* LockIBase serializes access to ActiveScreen (no Forbid() needed). */
   lock=LockIBase(0);
 
   /* Get active screen */
@@ -234,9 +361,6 @@ static void OpenDockWindow(struct TMObjectDock *tmobj, BOOL beep)
    }
    else pubsc=NULL; /* No public screens??? */
   }
-
-  /* OK, we have a screen now */
-  Permit();
  } else
   /* Lock public screen */
   pubsc=LockPubScreen(tmobj->do_PubScreen);
@@ -278,18 +402,15 @@ static void OpenDockWindow(struct TMObjectDock *tmobj, BOOL beep)
       SetFont(&tmprp,tf);
       fheight=tf->tf_YSize+INTERHEIGHT+1;
 
-      /* User specified font? */
-      if (tmobj->do_Font &&
-          (DiskfontBase=OpenLibrary("diskfont.library",36))) {
-       /* OK, load font now */
-       if (gadfont=OpenDiskFont(tmobj->do_Font)) {
-        /* Set font */
+      /* User specified font? Keep diskfont.library open for later docks. */
+      if (tmobj->do_Font) {
+       if (!DiskfontBase) {
+        DiskfontBase=OpenLibrary("diskfont.library",36);
+       }
+       if (DiskfontBase && (gadfont=OpenDiskFont(tmobj->do_Font))) {
         SetFont(&tmprp,gadfont);
         fheight=gadfont->tf_YSize+INTERHEIGHT+1;
        }
-
-       /* Close library again */
-       CloseLibrary(DiskfontBase);
       }
 
       DEBUG_PRINTF("TextAttr: 0x%08lx",tmobj->do_Font);
@@ -466,9 +587,6 @@ static void OpenDockWindow(struct TMObjectDock *tmobj, BOOL beep)
        w->UserPort=IDCMPPort;
        w->UserData=(APTR) tmobj;
 
-       /* V44: set icon.library global remap screen for palette-mapped icons (Option B) */
-       IconSetGlobalScreen(w->WScreen);
-
        DEBUG_PRINTF("Window: 0x%08lx\n",w);
 
        /* Set IDCMP flags */
@@ -592,7 +710,7 @@ static void OpenDockWindow(struct TMObjectDock *tmobj, BOOL beep)
            /* Link valid? */
            if (ValidImageLink(tmli,tmobj)) {
             /* Avoid LayoutIconA() here; some setups crash inside icon.library.
-               The icon was already remapped when loaded (Option B / global screen). */
+               The icon was already remapped by GetIconTagList when loaded. */
             /* If size is invalid, skip drawing this entry to avoid crashes */
             if (tmli->tmli_Width<1 || tmli->tmli_Height<1) {
              /* Still advance grid position */
@@ -653,6 +771,10 @@ skip_image_draw:
          tmobj->do_GadgetFont=gadfont;
          tmobj->do_Window=w;
          tmobj->do_DeferClose=FALSE;
+         if (DockBrokerDisabled) {
+          SetDockWindowBusyPointer(w,TRUE);
+         }
+         TMLogU("OpenDockWindow: ok", (ULONG)w);
          return;
          /* NOT REACHED */
         }
@@ -689,10 +811,114 @@ skip_image_draw:
   UnlockPubScreen(NULL,pubsc);
  }
  /* Dock couldn't be opened! */
+ TMLog("OpenDockWindow: FAIL");
  if (beep)
   DisplayBeep(NULL);
  else
   tmobj->do_ReOpen=TRUE;
+}
+
+/* TRUE while ShowAll/HideAll runs - ignore nested visibility commands. */
+static BOOL DockVisBusy=FALSE;
+
+BOOL DockVisibilityBusy(void)
+{
+ return(DockVisBusy);
+}
+
+/* Intuition V46+ can hide without tearing the window down (fast path). */
+static BOOL CanHideShowWindow(void)
+{
+ return((BOOL)(IntuitionBase &&
+               ((struct Library *)IntuitionBase)->lib_Version>=46));
+}
+
+/* CXCMD_DISAPPEAR: hide every open dock (HideWindow when possible). */
+void HideAllDockWindows(void)
+{
+ struct TMObject *tmobj;
+ struct TMObjectDock *dock;
+ BOOL soft;
+
+ if (!PrivateTMHandle || DockVisBusy) {
+  return;
+ }
+
+ DockVisBusy=TRUE;
+ soft=CanHideShowWindow();
+
+ tmobj=(struct TMObject *)GetHead(&PrivateTMHandle->tmh_ObjectLists[TMOBJTYPE_DOCK]);
+ while (tmobj) {
+  dock=(struct TMObjectDock *)tmobj;
+  if (dock->do_Window && !dock->do_CxHidden) {
+   struct DockTool *dt;
+
+   /* Stop anim timers; hidden windows should not keep firing. */
+   dt=dock->do_Tools;
+   while (dt) {
+    if (ValidImageLink(dt->dt_ImageLink,dock)) {
+     StopImageLinkForClose(dt->dt_ImageLink);
+    }
+    dt=dt->dt_Next;
+   }
+
+   if (soft) {
+    HideWindow(dock->do_Window);
+    dock->do_CxHidden=TRUE;
+   } else {
+    CloseDockWindow(dock);
+    dock->do_ReOpen=TRUE;
+   }
+  }
+  tmobj=(struct TMObject *)GetSucc((struct Node *)tmobj);
+ }
+
+ DockVisBusy=FALSE;
+}
+
+/* CXCMD_APPEAR: show docks hidden by DISAPPEAR / reopen after screen close. */
+void ShowAllDockWindows(void)
+{
+ struct TMObject *tmobj;
+ struct TMObjectDock *dock;
+ BOOL soft;
+
+ if (!PrivateTMHandle || DockVisBusy) {
+  return;
+ }
+
+ DockVisBusy=TRUE;
+ soft=CanHideShowWindow();
+
+ tmobj=(struct TMObject *)GetHead(&PrivateTMHandle->tmh_ObjectLists[TMOBJTYPE_DOCK]);
+ while (tmobj) {
+  dock=(struct TMObjectDock *)tmobj;
+
+  if (soft && dock->do_Window && dock->do_CxHidden) {
+   ShowWindow(dock->do_Window,WINDOW_FRONTMOST);
+   dock->do_CxHidden=FALSE;
+   if (DockBrokerDisabled) {
+    SetDockWindowBusyPointer(dock->do_Window,TRUE);
+   }
+   if (!(dock->do_Flags & DO_FrontMost)) {
+    ScreenToFront(dock->do_Window->WScreen);
+   }
+  } else if (dock->do_ReOpen && !dock->do_Window) {
+   /* Full open path - prefs already in memory; cost is window/setup. */
+   OpenDockWindow(dock, TRUE);
+   if (dock->do_Window) {
+    dock->do_ReOpen=FALSE;
+    dock->do_CxHidden=FALSE;
+    if (!(dock->do_Flags & DO_FrontMost)) {
+     ScreenToFront(dock->do_Window->WScreen);
+    }
+   }
+  }
+
+  tmobj=(struct TMObject *)GetSucc((struct Node *)tmobj);
+ }
+
+ DockVisBusy=FALSE;
 }
 
 /* If dock window is on the screen then close it and set the re-open flag */
@@ -733,32 +959,39 @@ static void CloseDockWindow(struct TMObjectDock *dock)
  struct DockTool *dt=dock->do_Tools;
  struct Window *w=dock->do_Window;
 
+ TMLogU("CloseDockWindow: begin", (ULONG)dock);
  DEBUG_PRINTF("CloseDockWindow: 0x%08lx\n",dock);
 
- /* Deactivate all Image objects */
+ /* Stop anim timers without IOC_DEACTIVE (see StopImageLinkForClose). */
  while (dt) {
-  /* Image object active? */
-  if (ValidImageLink(dt->dt_ImageLink,dock) && dt->dt_ImageLink->tmli_Link.tml_Active)
-   /* Yes. Deactivate it first */
-   CallActivateTMObject((struct TMLink *) dt->dt_ImageLink,
-                        (void *) IOC_DEACTIVE);
-
-  /* Get pointer to next node */
+  if (ValidImageLink(dt->dt_ImageLink,dock)) {
+   StopImageLinkForClose(dt->dt_ImageLink);
+  }
   dt=dt->dt_Next;
  }
+ TMLog("CloseDockWindow: timers stopped");
+ DEBUG_PUTSTR("CloseDockWindow: timers stopped\n");
 
  /* Remove menu */
  if (dock->do_Menu) {
+  TMLog("CloseDockWindow: ClearMenuStrip");
+  DEBUG_PUTSTR("CloseDockWindow: ClearMenuStrip\n");
   ClearMenuStrip(w);
   FreeMenus(dock->do_Menu);
   dock->do_Menu=NULL;
  }
 
  /* Remove drag gadget */
- if (!dock->do_Title) RemoveGadget(w,&dock->do_DragGadget);
+ if (!dock->do_Title) {
+  TMLog("CloseDockWindow: RemoveGadget");
+  DEBUG_PUTSTR("CloseDockWindow: RemoveGadget\n");
+  RemoveGadget(w,&dock->do_DragGadget);
+ }
 
  /* Remove gadtools gadgets */
  if (dock->do_GadToolsGadgets) {
+  TMLog("CloseDockWindow: RemoveGList");
+  DEBUG_PUTSTR("CloseDockWindow: RemoveGList\n");
   RemoveGList(w,dock->do_GadToolsGadgets,(UWORD) -1);
   FreeGadgets(dock->do_GadToolsGadgets);
   dock->do_GadToolsGadgets=NULL;
@@ -766,7 +999,12 @@ static void CloseDockWindow(struct TMObjectDock *dock)
 
  /* Remove AppWindow, free Workbench */
  if (dock->do_AppWindow) {
+  TMLog("CloseDockWindow: SafeRemoveAppWindow");
+  DEBUG_PUTSTR("CloseDockWindow: AppWindow\n");
   SafeRemoveAppWindow(dock->do_AppWindow,&dock->do_Link);
+  dock->do_AppWindow=NULL;
+  TMLog("CloseDockWindow: FreeWorkbench");
+  DEBUG_PUTSTR("CloseDockWindow: FreeWorkbench\n");
   FreeWorkbench();
  }
 
@@ -777,16 +1015,27 @@ static void CloseDockWindow(struct TMObjectDock *dock)
   dock->do_TopEdge=w->TopEdge;
  }
 
- /* V44: release icon.library global screen */
- IconSetGlobalScreen(NULL);
  /* Close Window */
+ TMLog("CloseDockWindow: SafeCloseWindow");
+ DEBUG_PUTSTR("CloseDockWindow: SafeCloseWindow\n");
  SafeCloseWindow(w);
+ TMLog("CloseDockWindow: after SafeCloseWindow");
  dock->do_Window=NULL;
+ dock->do_CxHidden=FALSE;
 
  /* Free resources */
- if (dock->do_GadgetFont) CloseFont(dock->do_GadgetFont);
- CloseFont(dock->do_TextFont);
- FreeVisualInfo(dock->do_VisualInfo);
+ if (dock->do_GadgetFont) {
+  CloseFont(dock->do_GadgetFont);
+  dock->do_GadgetFont=NULL;
+ }
+ if (dock->do_TextFont) {
+  CloseFont(dock->do_TextFont);
+  dock->do_TextFont=NULL;
+ }
+ if (dock->do_VisualInfo) {
+  FreeVisualInfo(dock->do_VisualInfo);
+  dock->do_VisualInfo=NULL;
+ }
 }
 
 /* Free tools list */
@@ -877,18 +1126,29 @@ struct TMObject *CreateTMObjectDock(struct TMHandle *handle, char *name,
                            if (names[1]) {
                             struct TagItem *imgtags=NULL;
                             struct TagItem imgtags_buf[2];
+                            struct Screen *locksc=NULL;
                             if (tmobj->do_Window) {
                              imgtags_buf[0].ti_Tag=TMOP_Screen;
                              imgtags_buf[0].ti_Data=(ULONG)tmobj->do_Window->WScreen;
                              imgtags_buf[1].ti_Tag=TAG_DONE;
                              imgtags_buf[1].ti_Data=0;
                              imgtags=imgtags_buf;
+                            } else {
+                             locksc=LockDockRemapScreen(tmobj);
+                             if (locksc) {
+                              imgtags_buf[0].ti_Tag=TMOP_Screen;
+                              imgtags_buf[0].ti_Data=(ULONG)locksc;
+                              imgtags_buf[1].ti_Tag=TAG_DONE;
+                              imgtags_buf[1].ti_Data=0;
+                              imgtags=imgtags_buf;
+                             }
                             }
                             newdt->dt_ImageLink=(struct TMLinkImage *)
                                     AddLinkTMObject(handle,names[1],
                                                     TMOBJTYPE_IMAGE,
                                                     (struct TMObject *) tmobj,
                                                     imgtags);
+                            if (locksc) UnlockPubScreen(NULL,locksc);
                            }
 
                            /* Add link to Sound object */
@@ -959,26 +1219,38 @@ struct TMObject *CreateTMObjectDock(struct TMHandle *handle, char *name,
 /* Delete a Dock object */
 BOOL DeleteTMObjectDock(struct TMObjectDock *tmobj)
 {
+ TMLogU("DeleteDock: begin", (ULONG)tmobj);
  DEBUG_PRINTF("Delete/Dock (0x%08lx)\n",tmobj);
 
+ /* Close window while tool/image links are still valid. */
+ if (tmobj->do_Window) {
+  TMLog("DeleteDock: CloseDockWindow");
+  CloseDockWindow(tmobj);
+  TMLog("DeleteDock: CloseDockWindow done");
+ }
+
  /* Remove links */
+ TMLog("DeleteDock: DeleteAllLinks");
  DeleteAllLinksTMObject((struct TMObject *) tmobj);
 
  /* Free resources */
- if (tmobj->do_CxObj) SafeDeleteCxObjAll((struct CxObj *)tmobj->do_CxObj,&tmobj->do_Link);
-
- /* Close window and free its resources */
- if (tmobj->do_Window) CloseDockWindow(tmobj);
+ if (tmobj->do_CxObj) {
+  TMLog("DeleteDock: SafeDeleteCxObjAll");
+  SafeDeleteCxObjAll((struct CxObj *)tmobj->do_CxObj,&tmobj->do_Link);
+ }
 
  /* Free tool nodes */
+ TMLog("DeleteDock: FreeTools");
  FreeTools(tmobj);
 
  /* Remove object from list */
+ TMLog("DeleteDock: Remove+FreeMem");
  Remove((struct Node *) tmobj);
 
  /* Free object */
  FreeMem(tmobj,sizeof(struct TMObjectDock));
 
+ TMLog("DeleteDock: done");
  /* All OK. */
  return(TRUE);
 }
@@ -1051,18 +1323,29 @@ BOOL ChangeTMObjectDock(struct TMHandle *handle,
                           if (names[1]) {
                            struct TagItem *imgtags=NULL;
                            struct TagItem imgtags_buf[2];
+                           struct Screen *locksc=NULL;
                            if (tmobj->do_Window) {
                             imgtags_buf[0].ti_Tag=TMOP_Screen;
                             imgtags_buf[0].ti_Data=(ULONG)tmobj->do_Window->WScreen;
                             imgtags_buf[1].ti_Tag=TAG_DONE;
                             imgtags_buf[1].ti_Data=0;
                             imgtags=imgtags_buf;
+                           } else {
+                            locksc=LockDockRemapScreen(tmobj);
+                            if (locksc) {
+                             imgtags_buf[0].ti_Tag=TMOP_Screen;
+                             imgtags_buf[0].ti_Data=(ULONG)locksc;
+                             imgtags_buf[1].ti_Tag=TAG_DONE;
+                             imgtags_buf[1].ti_Data=0;
+                             imgtags=imgtags_buf;
+                            }
                            }
                            newdt->dt_ImageLink=(struct TMLinkImage *)
                                    AddLinkTMObject(handle,names[1],
                                                    TMOBJTYPE_IMAGE,
                                                    (struct TMObject *) tmobj,
                                                    imgtags);
+                           if (locksc) UnlockPubScreen(NULL,locksc);
                           }
 
                           /* Add link to Sound object */
@@ -1152,10 +1435,10 @@ void DeleteLinkTMObjectDock(struct TMLink *tml)
   }
   /* Link to Image object? */
   else if (tml==(struct TMLink *) dt->dt_ImageLink) {
-   /* Image object active? */
-   if (tml->tml_Active)
-    /* Yes. Deactivate it */
-    CallActivateTMObject((struct TMLink *) tml,(void *) IOC_DEACTIVE);
+   /* Stop anim without IOC_DEACTIVE (no draw/WaitIO during link removal). */
+   if (tml->tml_Active) {
+    StopImageLinkForClose((struct TMLinkImage *)tml);
+   }
 
    dt->dt_ImageLink=NULL;
    break;
@@ -1300,6 +1583,52 @@ void HandleIDCMPEvents(void)
   BOOL closewindow=FALSE;
 
   DEBUG_PRINTF("IDCMP Class: 0x%08lx\n",msg->Class);
+
+  /* Commodities Inactive: busy pointer is up; swallow input, keep refresh. */
+  if (DockBrokerDisabled) {
+   switch (msg->Class) {
+    case IDCMP_REFRESHWINDOW:
+     {
+      struct Window *w=tmobj->do_Window;
+
+      GT_BeginRefresh(w);
+      GT_EndRefresh(w,TRUE);
+     }
+     break;
+    case IDCMP_ACTIVEWINDOW:
+    case IDCMP_INACTIVEWINDOW:
+     /* Still update borderless drag-bar hilite. */
+     if (msg->Class==IDCMP_ACTIVEWINDOW && !tmobj->do_Title) {
+      struct RastPort *rp=tmobj->do_Window->RPort;
+      struct Gadget *g=&tmobj->do_DragGadget;
+
+      SetDrMd(rp,JAM1);
+      SetAPen(rp,tmobj->do_FillPen);
+      RectFill(rp,1,1,g->Width-2,g->Height-2);
+     } else if (msg->Class==IDCMP_INACTIVEWINDOW && !tmobj->do_Title) {
+      struct RastPort *rp=tmobj->do_Window->RPort;
+      struct Gadget *g=&tmobj->do_DragGadget;
+
+      SetDrMd(rp,JAM1);
+      SetAPen(rp,tmobj->do_BackPen);
+      RectFill(rp,1,1,g->Width-2,g->Height-2);
+     }
+     if (msg->Class==IDCMP_INACTIVEWINDOW && tmobj->do_Selected) {
+      struct DockTool *dt=tmobj->do_Selected;
+      struct TMLinkImage *tmli=dt->dt_ImageLink;
+
+      if (ValidImageLink(tmli,tmobj) && !tmli->tmli_Link.tml_Active) {
+       CallActivateTMObject((struct TMLink *)tmli,(void *)IOC_DEACTIVE);
+      }
+      tmobj->do_Selected=NULL;
+     }
+     break;
+    default:
+     break;
+   }
+   GT_ReplyIMsg(msg);
+   continue;
+  }
 
   switch (msg->Class) {
    case IDCMP_CLOSEWINDOW:    /* Set close flag */

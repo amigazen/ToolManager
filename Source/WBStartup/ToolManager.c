@@ -36,9 +36,7 @@ int main(int argc, char *argv[])
  struct Task *t;
 
  /* Find handler task */
- Forbid();
  t=FindTask("ToolManager Handler");
- Permit();
 
  /* Now open library */
  if (ToolManagerBase=OpenLibrary(TMLIBNAME,0)) {

@@ -755,7 +755,9 @@ BOOL OpenDockEditWindow(struct Node *node, struct Window *parent)
 static void CloseDockEditWindow(void)
 {
  /* Free resources */
- if (MoveWindowPtr) CloseMoveWindow();
+ if (MoveWindowPtr) {
+  CloseMoveWindow();
+ }
  RemoveGList(w,gl,(UWORD) -1);
  CloseWindowSafely(w);
  FreeGadgets(gl);
@@ -922,18 +924,13 @@ void *HandleDockEditWindowIDCMP(struct IntuiMessage *msg)
                           break;
     case GAD_YPOS_INT:    MoveMoveWindow();
                           break;
-    case GAD_POSITION:    /* Move window open? */
-                          if (MoveWindowPtr)
-                           /* Yes, close move window */
-                           CloseMoveWindow();
-                          else {
-                           /* No. Open it! */
-                           MoveWindowOffX=0;
-                           MoveWindowOffY=0;
-
-                           /* Open move window */
-                           OpenMoveWindow(w,gdata[GAD_XPOS_INT].gadget,
-                                            gdata[GAD_YPOS_INT].gadget);
+    case GAD_POSITION:    /* Defer until after this IDCMP is replied (Forbid). */
+                          if (MoveWindowPtr) {
+                           RequestCloseMoveWindow();
+                          } else {
+                           RequestOpenMoveWindow(w,
+                             gdata[GAD_XPOS_INT].gadget,
+                             gdata[GAD_YPOS_INT].gadget,0,0);
                           }
                           break;
     case GAD_PSCREEN_BUT: PubScreenGadgetFunc();
@@ -1100,7 +1097,7 @@ void *HandleDockEditWindowIDCMP(struct IntuiMessage *msg)
 
  /* Close window? */
  if (NewNode) {
-  /* Yes. But first reply message!!! */
+  /* Reply before CloseWindowSafely(Forbid) - autodoc shared-port close. */
   GT_ReplyIMsg(msg);
   CloseDockEditWindow();
  }

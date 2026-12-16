@@ -23,10 +23,7 @@ struct Library *NIPCBase=NULL;
 struct Library *ScreenNotifyBase=NULL;
 extern const char DosName[];
 extern struct Library *LibBase;
-static struct NotifyRequest PrefsNotify={
-                                         PrefsFileName,NULL,0,
-                                         NRF_SEND_SIGNAL
-                                        };
+static struct NotifyRequest PrefsNotify;
 static APTR ScreenNotifyHandle1=NULL;
 static APTR ScreenNotifyHandle2=NULL;
 static APTR ScreenNotifyHandle3=NULL;
@@ -35,6 +32,79 @@ static ULONG NotifySignal=-1;
 static UBYTE *HostNameBuffer=NULL;
 #define HOSTNAMEBUFLEN 256
 static BOOL NotifyActive=FALSE;
+
+/* StartNotify() / EndNotify() (V36): zero NotifyRequest before first use and after
+   every EndNotify() before StartNotify() again; set only NRF_SEND_SIGNAL or
+   NRF_SEND_MESSAGE in nr_Flags. Each StartNotify() needs exactly one EndNotify(). */
+static char PrefsNotifyPath[TMPREFSPATHLEN];
+
+static void ClearPrefsNotifySignal(void)
+{
+ if (NotifySignal!=(ULONG)-1) {
+  SetSignal(0,1L<<NotifySignal);
+ }
+}
+
+static void InitPrefsNotify(void)
+{
+ memset(&PrefsNotify, 0, sizeof(PrefsNotify));
+ /* Watch the path ReadConfig actually used (official or legacy). Point at
+    the private PrefsNotifyPath copy: PrefsFileName is rewritten by every
+    ReadConfig while the request is still active. */
+ PrefsNotify.nr_Name=(STRPTR)PrefsNotifyPath;
+ PrefsNotify.nr_Flags=NRF_SEND_SIGNAL;
+ PrefsNotify.nr_stuff.nr_Signal.nr_Task=FindTask(NULL);
+ PrefsNotify.nr_stuff.nr_Signal.nr_SignalNum=NotifySignal;
+}
+
+static void StopPrefsNotify(void)
+{
+ if (NotifyActive) {
+  EndNotify(&PrefsNotify);
+  NotifyActive=FALSE;
+ }
+ memset(&PrefsNotify, 0, sizeof(PrefsNotify));
+ PrefsNotifyPath[0]='\0';
+}
+
+/*
+ * Arm (or re-arm) prefs notify on PrefsFileName.
+ * Keep the watch across reloads - EndNotify/StartNotify every time was what
+ * produced settle signals and led to ignore-count hacks. Only re-arm when the
+ * watched path changes (legacy -> official migration). Drop any pending
+ * signal bit when arming; do not ignore later real writes.
+ */
+static void StartPrefsNotify(void)
+{
+ if (NotifyActive && PrefsNotifyPath[0] &&
+     !strcmp(PrefsNotifyPath,PrefsFileName)) {
+  TMLog("StartPrefsNotify: already watching");
+  TMLog(PrefsFileName);
+  return;
+ }
+
+ if (NotifyActive) {
+  TMLog("StartPrefsNotify: path changed, re-arm");
+  StopPrefsNotify();
+ }
+
+ strcpy(PrefsNotifyPath,PrefsFileName);
+ InitPrefsNotify();
+ ClearPrefsNotifySignal();
+ if (StartNotify(&PrefsNotify)) {
+  NotifyActive=TRUE;
+  ClearPrefsNotifySignal();
+  TMLog("StartPrefsNotify: ok");
+  TMLog(PrefsFileName);
+ } else {
+  PrefsNotifyPath[0]='\0';
+  TMLog("StartPrefsNotify: FAIL");
+  TMLog(PrefsFileName);
+ }
+}
+
+static BOOL ConfigReloadPending=FALSE;
+static BOOL ConfigReadPending=FALSE;
 
 /* Open handler resources */
 static BOOL OpenResources(void)
@@ -61,10 +131,11 @@ static BOOL OpenResources(void)
                                                            return(FALSE);
  if (!(InternalAllocTMHandle(PrivateTMHandle)))            return(FALSE);
  if ((NotifySignal=AllocSignal(-1))==-1)                   return(FALSE);
- PrefsNotify.nr_stuff.nr_Signal.nr_Task=FindTask(NULL);
- PrefsNotify.nr_stuff.nr_Signal.nr_SignalNum=NotifySignal;
- if (!StartNotify(&PrefsNotify))                           return(FALSE);
- NotifyActive=TRUE;
+ /* Arm notify after first ReadConfig (HandlerEntry). Do not CreateDir on
+    ENV: during startup - that can block the handler before CxBroker. */
+ ResolvePrefsFileName();
+ NotifyActive=FALSE;
+ PrefsNotifyPath[0]='\0';
  BrokerData.nb_Port=BrokerPort;
 
  /* Get locale stuff */
@@ -125,11 +196,18 @@ static BOOL OpenResources(void)
 /* Free handler resources */
 static void FreeResources(void)
 {
+ ULONG tries;
+ BOOL snstuck;
+
+ snstuck=FALSE;
+ TMLog("FreeResources: begin");
+
  if (HostNameBuffer) {
   FreeMem(HostNameBuffer,HOSTNAMEBUFLEN);
   HostNameBuffer=NULL;
  }
  if (LocalEntity) {
+  TMLog("FreeResources: DeleteEntity");
   DeleteEntity(LocalEntity);
   LocalEntity=NULL;
   EntitySignal=-1;
@@ -139,19 +217,64 @@ static void FreeResources(void)
   NIPCBase=NULL;
  }
 
+ /* Reply pending ScreenNotify msgs while Rem*Client retries. Without
+    ReplyMsg, InformClients holds the client-list semaphore forever and
+    Rem* returns FALSE. Bound retries - never take the address of Rem*
+    (they are pragma libcalls, not linkable C symbols). */
+ TMLog("FreeResources: ScreenNotify Rem*");
+ DrainScreenNotifyPort();
  if (ScreenNotifyHandle3) {
-  while (!RemWorkbenchClient(ScreenNotifyHandle3)) Delay(10);
+  TMLog("FreeResources: RemWorkbenchClient");
+  for (tries=0; tries<40; tries++) {
+   DrainScreenNotifyPort();
+   if (RemWorkbenchClient(ScreenNotifyHandle3)) {
+    break;
+   }
+   Delay(5);
+  }
+  if (tries>=40) {
+   snstuck=TRUE;
+  }
   ScreenNotifyHandle3=NULL;
  }
  if (ScreenNotifyHandle2) {
-  while (!RemPubScreenClient(ScreenNotifyHandle2)) Delay(10);
+  TMLog("FreeResources: RemPubScreenClient");
+  for (tries=0; tries<40; tries++) {
+   DrainScreenNotifyPort();
+   if (RemPubScreenClient(ScreenNotifyHandle2)) {
+    break;
+   }
+   Delay(5);
+  }
+  if (tries>=40) {
+   snstuck=TRUE;
+  }
   ScreenNotifyHandle2=NULL;
  }
  if (ScreenNotifyHandle1) {
-  while (!RemCloseScreenClient(ScreenNotifyHandle1)) Delay(10);
+  TMLog("FreeResources: RemCloseScreenClient");
+  for (tries=0; tries<40; tries++) {
+   DrainScreenNotifyPort();
+   if (RemCloseScreenClient(ScreenNotifyHandle1)) {
+    break;
+   }
+   Delay(5);
+  }
+  if (tries>=40) {
+   snstuck=TRUE;
+  }
   ScreenNotifyHandle1=NULL;
  }
+ /* A client that could not be removed still points at ScreenNotifyPort;
+    deleting the port (or expunging the library) would make
+    screennotify.library PutMsg into freed memory. Leak both instead. */
+ if (snstuck) {
+  TMLog("FreeResources: ScreenNotify client stuck, keeping port");
+  ScreenNotifyPort=NULL;
+  ScreenNotifyBase=NULL;
+ }
  if (ScreenNotifyPort) {
+  DrainScreenNotifyPort();
   DeleteMsgPort(ScreenNotifyPort);
   ScreenNotifyPort=NULL;
  }
@@ -160,27 +283,43 @@ static void FreeResources(void)
   ScreenNotifyBase=NULL;
  }
 
+ TMLog("FreeResources: FreePathList");
  FreePathList(GlobalPath); /* FreePath checks for NULL */
  GlobalPath=NULL;
 
+ /* Broker goes away only after object CxObjs were deleted. Drain, settle,
+    then DeleteCxObjAll - never leave the broker allocated. */
+ TMLog("FreeResources: Broker");
+ DrainBrokerPort();
  if (Broker) {
+  Delay(5);
+  DrainBrokerPort();
+  TMLog("FreeResources: DeleteCxObjAll Broker");
   DeleteCxObjAll(Broker);
   Broker=NULL;
+  Delay(5);
  }
+ /* After DeleteCxObjAll(Broker), do not ReplyMsg on this port - strip only. */
+ DrainBrokerPort();
+ TMLog("FreeResources: Broker done");
+
  FreeLocale();
- if (NotifyActive) {
-  EndNotify(&PrefsNotify);
-  NotifyActive=FALSE;
- }
+ StopPrefsNotify();
  if (NotifySignal != -1) {
   FreeSignal(NotifySignal);
   NotifySignal=-1;
  }
  if (PrivateTMHandle) {
-  InternalFreeTMHandle(PrivateTMHandle);
   FreeMem(PrivateTMHandle,sizeof(struct TMHandle));
   PrivateTMHandle=NULL;
  }
+
+ TMLog("FreeResources: ForceCloseWorkbench");
+ ForceCloseWorkbench();
+
+ /* All timer IORequests must be finished before CloseDevice. */
+ TMLog("FreeResources: timer CloseDevice");
+ DiscardPendingTimerIO();
  if (TimerOpen) {
   CloseDevice((struct IORequest *) deftimereq);
   TimerOpen=FALSE;
@@ -189,30 +328,60 @@ static void FreeResources(void)
   DeleteIORequest(deftimereq);
   deftimereq=NULL;
  }
+
  if (BrokerPort) {
-  struct Message *msg;
-  while (msg=GetMsg(BrokerPort)) ReplyMsg(msg);
+  DrainBrokerPort();
   DeleteMsgPort(BrokerPort);
   BrokerPort=NULL;
  }
  if (AppMsgPort) {
-  struct Message *msg;
-  while (msg=GetMsg(AppMsgPort)) ReplyMsg(msg);
+  DrainAppMsgPort();
   DeleteMsgPort(AppMsgPort);
   AppMsgPort=NULL;
  }
  if (TimerPort) {
+  DiscardPendingTimerIO();
   DeleteMsgPort(TimerPort);
   TimerPort=NULL;
  }
  if (IDCMPPort) {
-  DeleteMsgPort(IDCMPPort);
+  {
+   struct IntuiMessage *imsg;
+   ULONG guard;
+
+   /* Raw GetMsg/ReplyMsg only - GT_ReplyIMsg can re-enter gadtools
+      refresh on a window that is already closed and wedge the OS. */
+   for (guard=0; guard<256; guard++) {
+    imsg=(struct IntuiMessage *)GetMsg(IDCMPPort);
+    if (!imsg) {
+     break;
+    }
+    ReplyMsg((struct Message *)imsg);
+   }
+  }
+  /* Do not DeleteMsgPort(IDCMPPort) on exit: Intuition may still hold a
+     reference after SafeCloseWindow and RemPort/FreeSignal wedges. The
+     handler process is about to die; leaking this port is safer. */
   IDCMPPort=NULL;
  }
  if (DummyPort) {
+  {
+   struct Message *dmsg;
+   ULONG guard;
+
+   for (guard=0; guard<32; guard++) {
+    dmsg=GetMsg(DummyPort);
+    if (!dmsg) {
+     break;
+    }
+   }
+  }
   DeleteMsgPort(DummyPort);
   DummyPort=NULL;
  }
+
+ CloseDiskfontLibrary();
+
  if (GadToolsBase) {
   CloseLibrary(GadToolsBase);
   GadToolsBase=NULL;
@@ -230,6 +399,8 @@ static void FreeResources(void)
   UtilityBase=NULL;
  }
  if (CxBase) {
+  TMLog("FreeResources: CloseLibrary commodities");
+  Delay(5);
   CloseLibrary(CxBase);
   CxBase=NULL;
  }
@@ -241,6 +412,7 @@ static void FreeResources(void)
   DeleteMsgPort(LibraryPort);
   LibraryPort=NULL;
  }
+ TMLog("FreeResources: end");
 }
 
 /* Screen open event */
@@ -282,14 +454,22 @@ __SAVE_DS__ void HandlerEntry(void)
 {
  ULONG sigmask,lpsig,ipsig,tpsig,apsig,bpsig,nwsig,npsig,scsig;
 
+ TMLog("Handler: OpenResources");
  /* Get resources */
  if (!OpenResources()) {
+  TMLog("Handler: OpenResources FAIL");
   FreeResources();
   return;
  }
+ TMLog("Handler: OpenResources ok");
 
- /* Read config */
- if (!Closing) ReadConfig();
+ /* Read config (docks may open). Arm ENV notify only after that. */
+ if (!Closing) {
+  TMLog("Handler: initial ReadConfig");
+  ReadConfig();
+  StartPrefsNotify();
+  TMLog("Handler: initial StartPrefsNotify done");
+ }
 
  /* Build signal masks */
  lpsig=1L<<LibraryPort->mp_SigBit;
@@ -313,6 +493,43 @@ __SAVE_DS__ void HandlerEntry(void)
  while (!Closing || (LibBase->lib_OpenCnt>0)) {
   ULONG gotsigs;
 
+  /* Reload at loop top so timer/IDCMP ports are in a clean state first. */
+  if (ConfigReadPending) {
+   ConfigReadPending=FALSE;
+   TMLog("Reload: ReadConfig begin");
+   DEBUG_PUTSTR("Reload: ReadConfig\n");
+   ReadConfig();
+   TMLog("Reload: ReadConfig done");
+   /* Re-arm only if PrefsFileName changed; else keep existing watch. */
+   StartPrefsNotify();
+   /* Drop notifies that arrived while we held the file open for read. */
+   ClearPrefsNotifySignal();
+   DEBUG_PUTSTR("Reload: done\n");
+   continue;
+  }
+
+  if (ConfigReloadPending) {
+   ConfigReloadPending=FALSE;
+   TMLog("Reload: free begin (prefs changed)");
+   DEBUG_PUTSTR("Preferences changed!\n");
+   /* Let the prefs writer finish Close/SetProtection; coalesce Open+Close. */
+   Delay(10);
+   ClearPrefsNotifySignal();
+   /* Keep StartNotify armed across reload - no settle flood from re-arm. */
+   TMLog("Reload: InternalFreeTMHandle");
+   InternalFreeTMHandle(PrivateTMHandle);
+   TMLog("Reload: InternalFreeTMHandle done");
+   DEBUG_PUTSTR("Reload: config free\n");
+   TMLog("Reload: FreeConfig");
+   FreeConfig();
+   TMLog("Reload: FreeConfig done");
+   /* Yield so Intuition can finish window teardown before we open docks again. */
+   Delay(0);
+   TMLog("Reload: set ConfigReadPending");
+   ConfigReadPending=TRUE;
+   continue;
+  }
+
   /* Wait for events */
   DEBUG_PUTSTR("Handler: Waiting for messages...\n")
   gotsigs=Wait(sigmask);
@@ -322,11 +539,17 @@ __SAVE_DS__ void HandlerEntry(void)
 
   /* Got a timer event? */
   if (gotsigs & tpsig) {
-   struct List *l=&TimerPort->mp_MsgList;
-   struct TMTimerReq *tr;
+   struct Message *msg;
 
-   /* Scan message list (special treatment for I/O Requests!) */
-   while (tr=(struct TMTimerReq *)GetHead(l)) CallActivateTMObject(tr->tmtr_Link,NULL);
+   /* GetMsg removes each completed reply. Do not WaitIO/AbortIO after GetMsg
+      - the request is already complete. Activate may SendIO a new request. */
+   while ((msg=(struct Message *)GetMsg(TimerPort))!=NULL) {
+    struct TMTimerReq *tr=(struct TMTimerReq *)msg;
+
+    if (tr->tmtr_Link) {
+     CallActivateTMObject(tr->tmtr_Link,NULL);
+    }
+   }
   }
 
   /* Got a Workbench App* message? */
@@ -335,8 +558,10 @@ __SAVE_DS__ void HandlerEntry(void)
 
    /* Empty message queue */
    while (msg=(struct AppMessage *) GetMsg(AppMsgPort)) {
-    /* Activate object */
-    CallActivateTMObject((struct TMLink *) msg->am_ID,msg);
+    /* Commodities Inactive: accept drops but do not run tools. */
+    if (!AreDocksBrokerDisabled()) {
+     CallActivateTMObject((struct TMLink *) msg->am_ID,msg);
+    }
 
     /* Reply message */
     ReplyMsg((struct Message *) msg);
@@ -346,38 +571,68 @@ __SAVE_DS__ void HandlerEntry(void)
   /* Got a Commodities event? */
   if (gotsigs & bpsig) {
    CxMsg *msg;
+   LONG pendingVis;
+   ULONG visPass;
 
-   /* Empty message queue */
-   while (msg=(CxMsg *) GetMsg(BrokerPort)) {
+   /* Coalesce APPEAR/DISAPPEAR to the last command in each drain. A second
+      pass picks up visibility cmds that arrived during a slow Show/Hide. */
+   for (visPass=0; visPass<2; visPass++) {
+    pendingVis=0;
 
-    DEBUG_PRINTF("Commodities event (0x%08lx)\n",CxMsgType(msg));
+    while (msg=(CxMsg *) GetMsg(BrokerPort)) {
 
-    /* What type of Commodities event? */
-    switch (CxMsgType(msg)) {
-     case CXM_IEVENT: /* Hotkey event --> Activate object */
-                     CallActivateTMObject((struct TMLink *) CxMsgID(msg),
-                                          NULL);
-                     break;
+     DEBUG_PRINTF("Commodities event (0x%08lx)\n",CxMsgType(msg));
 
-     case CXM_COMMAND: /* Commodities command */
-                      switch (CxMsgID(msg)) {
-                       case CXCMD_DISABLE: /* Disable broker */
-                                          ActivateCxObj(Broker,FALSE);
-                                          break;
+     switch (CxMsgType(msg)) {
+      case CXM_IEVENT:
+       if (!AreDocksBrokerDisabled()) {
+        CallActivateTMObject((struct TMLink *) CxMsgID(msg),NULL);
+       }
+       break;
 
-                       case CXCMD_ENABLE:  /* Enable broker */
-                                          ActivateCxObj(Broker,TRUE);
-                                          break;
+      case CXM_COMMAND:
+       switch (CxMsgID(msg)) {
+        case CXCMD_DISABLE:
+         ActivateCxObj(Broker,FALSE);
+         SetDocksBrokerDisabled(TRUE);
+         break;
 
-                       case CXCMD_KILL:    /* Quit application */
-                                          Closing=TRUE;
-                                          break;
-                       }
-                      break;
+        case CXCMD_ENABLE:
+         ActivateCxObj(Broker,TRUE);
+         SetDocksBrokerDisabled(FALSE);
+         break;
+
+        case CXCMD_APPEAR:
+        case CXCMD_UNIQUE:
+         /* Last visibility cmd in this drain wins; busy rejects nested. */
+         if (!DockVisibilityBusy()) {
+          pendingVis=CXCMD_APPEAR;
+         }
+         break;
+
+        case CXCMD_DISAPPEAR:
+         if (!DockVisibilityBusy()) {
+          pendingVis=CXCMD_DISAPPEAR;
+         }
+         break;
+
+        case CXCMD_KILL:
+         Closing=TRUE;
+         break;
+       }
+       break;
+     }
+
+     ReplyMsg((struct Message *) msg);
     }
 
-    /* Reply message */
-    ReplyMsg((struct Message *) msg);
+    if (pendingVis==CXCMD_APPEAR) {
+     ShowAllDockWindows();
+    } else if (pendingVis==CXCMD_DISAPPEAR) {
+     HideAllDockWindows();
+    } else {
+     break;
+    }
    }
   }
 
@@ -479,15 +734,13 @@ __SAVE_DS__ void HandlerEntry(void)
 
   /* Got a configuration file notification event? */
   if (gotsigs & npsig) {
-
-   DEBUG_PUTSTR("Preferences changed!\n");
-
-   /* Free old config */
-   InternalFreeTMHandle(PrivateTMHandle);
-   FreeConfig();
-
-   /* Read new config */
-   ReadConfig();
+   if (ConfigReloadPending || ConfigReadPending) {
+    /* Already reloading - one pass is enough (Open+Close, SetProtection). */
+    TMLog("notify: coalesced (reload already pending)");
+   } else {
+    TMLog("notify: ENV prefs signal");
+    ConfigReloadPending=TRUE;
+   }
   }
 
   /* Got a Workbench Close/Open event? */
@@ -544,15 +797,28 @@ __SAVE_DS__ void HandlerEntry(void)
  }
 
  /* Deactivate broker */
+ TMLog("Exit: ActivateCxObj FALSE");
  ActivateCxObj(Broker,FALSE);
 
- /* Free config buffers */
- InternalFreeTMHandle(PrivateTMHandle);
- FreeConfig();
+ /* EndNotify before tearing down docks/windows - safer than doing it
+    later in FreeResources after DeleteCxObjAll. */
+ TMLog("Exit: StopPrefsNotify");
+ StopPrefsNotify();
+ TMLog("Exit: StopPrefsNotify done");
 
- /* Free all resources &  Reset closing flag */
- DEBUG_PUTSTR("Handler signing off...\n")
-/* Forbid(); */
+ TMLog("Exit: InternalFreeTMHandle");
+ InternalFreeTMHandle(PrivateTMHandle);
+ TMLog("Exit: FreeConfig");
+ FreeConfig();
+ TMLog("Exit: FreeConfig done");
+
+ TMLog("Exit: DiscardPendingTimerIO");
+ DiscardPendingTimerIO();
+ TMLog("Exit: DiscardPendingTimerIO done");
+
+ TMLog("Exit: FreeResources");
  FreeResources();
+ TMLog("Exit: FreeResources done");
  Closing=FALSE;
+ TMLog("Exit: handler finished");
 }

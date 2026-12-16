@@ -8,6 +8,58 @@
 
 #include "ToolManagerConf.h"
 
+#include <stdio.h>
+#include <string.h>
+
+/* Crash breadcrumbs for Save/Use while commodity runs: flushed file log. */
+static BPTR PrefLogFile=0;
+static ULONG PrefLogSeq=0;
+
+void PrefLog(const char *step)
+{
+ char line[192];
+ LONG len;
+
+ if (!step || !DOSBase) {
+  return;
+ }
+
+ PrefLogSeq++;
+ sprintf(line,"%lu %s\n",(unsigned long)PrefLogSeq,step);
+ len=(LONG)strlen(line);
+
+ if (!PrefLogFile) {
+  PrefLogFile=Open("AmigaZen:Toolbox/TMPrefs.log",MODE_NEWFILE);
+ }
+ if (PrefLogFile) {
+  Write(PrefLogFile,(APTR)line,len);
+  Flush(PrefLogFile);
+ }
+}
+
+void PrefLogU(const char *step, ULONG v)
+{
+ char line[192];
+ LONG len;
+
+ if (!step || !DOSBase) {
+  return;
+ }
+
+ PrefLogSeq++;
+ sprintf(line,"%lu %s 0x%08lx\n",(unsigned long)PrefLogSeq,step,
+         (unsigned long)v);
+ len=(LONG)strlen(line);
+
+ if (!PrefLogFile) {
+  PrefLogFile=Open("AmigaZen:Toolbox/TMPrefs.log",MODE_NEWFILE);
+ }
+ if (PrefLogFile) {
+  Write(PrefLogFile,(APTR)line,len);
+  Flush(PrefLogFile);
+ }
+}
+
 /* Wait pointer image data */
 __chip static const UWORD WaitPointer[]={
                                          0x0000, 0x0000,
@@ -32,50 +84,54 @@ __chip static const UWORD WaitPointer[]={
                                          0x0000, 0x0000
                                         };
 
-/* Close a window safely */
-void CloseWindowSafely(struct Window *w)
+/*
+ * StripIntuiMessages - from intuition autodoc CloseWindow() example.
+ * Reply every IntuiMessage on mp that belongs to win.
+ */
+void StripIntuiMessages(struct MsgPort *mp, struct Window *win)
 {
  struct IntuiMessage *msg;
+ struct Node *succ;
 
- DEBUG_PRINTF("CloseWindowSafely: 0x%08lx\n",w);
+ if (!mp || !win) {
+  return;
+ }
 
- /* we forbid here to keep out of race conditions with Intuition */
+ msg=(struct IntuiMessage *)mp->mp_MsgList.lh_Head;
+ while ((succ=msg->ExecMessage.mn_Node.ln_Succ)!=NULL) {
+  if (msg->IDCMPWindow==win) {
+   Remove((struct Node *)msg);
+   ReplyMsg((struct Message *)msg);
+  }
+  msg=(struct IntuiMessage *)succ;
+ }
+}
+
+/*
+ * CloseWindowSafely - sequence from NDK Autodocs AG/intuition CloseWindow()
+ * EXAMPLE for windows that share a UserPort.
+ */
+void CloseWindowSafely(struct Window *w)
+{
+ if (!w) {
+  return;
+ }
+
  Forbid();
 
- /* Remove all messsages for this window */
- msg=(struct IntuiMessage *)GetHead(&w->UserPort->mp_MsgList);
- while (msg)
-  /* Does this message point to the window? */
-  if (msg->IDCMPWindow==w) {
-   struct IntuiMessage *nextmsg=(struct IntuiMessage *)GetSucc((struct Node *)msg);
-
-   /* Yes. Remove it from port */
-   Remove((struct Node *) msg);
-
-   /* Reply it */
-   ReplyMsg((struct Message *) msg);
-
-   /* Get pointer to next message */
-   msg=nextmsg;
-  }
-   /* No. Get pointer to next message */
-  else msg=(struct IntuiMessage *)GetSucc((struct Node *)msg);
+ if (w->UserPort) {
+  StripIntuiMessages(w->UserPort,w);
+ }
 
  /* clear UserPort so Intuition will not free it */
  w->UserPort=NULL;
 
  /* tell Intuition to stop sending more messages */
- ModifyIDCMP(w,0);
+ ModifyIDCMP(w,0L);
 
- /* turn multitasking back on */
  Permit();
 
- DEBUG_PRINTF("Closing window\n",0);
-
- /* and really close the window */
  CloseWindow(w);
-
- DEBUG_PRINTF("Window closed\n",0);
 }
 
 /* Disable a window */

@@ -118,6 +118,7 @@ void InitReqButtonGadget(struct Gadget *);
 /* config.c */
 BOOL  ReadConfigFile(char *);
 BOOL  WriteConfigFile(char *);
+BOOL  InstallEnvPrefsFrom(char *source);
 char *GetConfigStr(UBYTE **);
 BOOL  PutConfigStr(char *, UBYTE **);
 
@@ -215,8 +216,15 @@ BOOL         WriteMenuNode(struct IFFHandle *, UBYTE *, struct Node *);
 
 /* movewindow.c */
 void  InitMoveWindow(UWORD, UWORD);
+void  FreeMoveWindow(void);
+ULONG GetMoveWindowSignalMask(void);
+void  HandleMoveWindowPort(void);
 void  OpenMoveWindow(struct Window *, struct Gadget *, struct Gadget *);
 void  CloseMoveWindow(void);
+void  RequestOpenMoveWindow(struct Window *, struct Gadget *, struct Gadget *,
+                            ULONG, ULONG);
+void  RequestCloseMoveWindow(void);
+void  ProcessDeferredMoveWindow(void);
 void *HandleMoveWindowIDCMP(struct IntuiMessage *);
 
 /* selectwindow.c */
@@ -234,6 +242,9 @@ struct Node *ReadSoundNode(UBYTE *, ULONG);
 BOOL         WriteSoundNode(struct IFFHandle *iff, UBYTE *, struct Node *);
 
 /* window.c */
+void PrefLog(const char *);
+void PrefLogU(const char *, ULONG);
+void StripIntuiMessages(struct MsgPort *, struct Window *);
 void CloseWindowSafely(struct Window *);
 void DisableWindow(struct Window *, struct Requester *);
 void EnableWindow(struct Window *, struct Requester *, ULONG);
@@ -280,8 +291,10 @@ extern UWORD                 ListViewRows;
 extern UWORD                 WBXOffset;
 extern UWORD                 WBYOffset;
 extern const struct TagItem  DisabledTags[];
-extern const char            PrefsFileName[];
-extern const char            SavePrefsFileName[];
+extern char                  PrefsFileName[TMPREFSPATHLEN];
+extern char                  SavePrefsFileName[TMPREFSPATHLEN];
+void ResolvePrefsPaths(void);
+BOOL EnsurePrefsDir(char *dirname);
 
 /* AppStrings indices (integer subscript for SAS/C); match locale.c / toolmanager.h order */
 #define IX_WINDOW_NAME_GAD 5
@@ -301,9 +314,11 @@ extern const char            SavePrefsFileName[];
 #define IX_FONTREQ_TITLE 109
 
 /* Global defines */
-#define TMVERSION  "2.1b"
-#define TMREVISION "0"
-#define TMCRYEAR   "1996"
+/* $VER and About show TMVERSION "." TMREVISION, i.e. "2.2" */
+#define TMVERSION      "2"
+#define TMREVISION     "2"
+#define TMCRYEAR       "2026"
+#define TMCRYEARORIG   "1990-1996"
 
 #define REQBUTTONWIDTH 20
 #define SGBUFLEN 256
@@ -317,15 +332,15 @@ extern const char            SavePrefsFileName[];
 #define LREQRET_NOSELECT ((void *) -2)
 
 #ifdef DEBUG
-__stkargs void kputs(char *);
-__stkargs char kgetc(void);
-__stkargs void kprintf(char *,...);
+__STDARGS__ void kputs(char *);
+__STDARGS__ char kgetc(void);
+__STDARGS__ void kprintf(char *,...);
 
 #define DEBUG_PUTSTR(a) kputs(a);
 #define DEBUG_GETCHR    kgetc();
-#define DEBUG_PRINTF(a,b)  kprintf(a,b);
+#define DEBUG_PRINTF    kprintf
 #else
 #define DEBUG_PUTSTR(a)
 #define DEBUG_GETCHR
-#define DEBUG_PRINTF(a,b)
+#define DEBUG_PRINTF
 #endif

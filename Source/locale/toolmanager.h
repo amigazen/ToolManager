@@ -181,7 +181,7 @@
 #define MSG_WINDOW_EXEC_GAD_STR "_Exec Object..."
 #define MSG_WINDOW_IMAGE_GAD_STR "_Image Object..."
 #define MSG_WINDOW_SOUND_GAD_STR "_Sound Object..."
-#define MSG_WINDOW_OK_GAD_STR "_OK"
+#define MSG_WINDOW_OK_GAD_STR "_Ok"
 #define MSG_WINDOW_CANCEL_GAD_STR "_Cancel"
 #define MSG_MAINWIN_TITLE_STR "ToolManager Preferences"
 #define MSG_MAINWIN_TYPE_GAD_STR "_Object Type"
@@ -287,8 +287,8 @@
 #define MSG_HANDLER_CLOSE_MENU_SHORTCUT_STR "C"
 #define MSG_HANDLER_QUIT_MENU_LABEL_STR "Quit TM"
 #define MSG_HANDLER_QUIT_MENU_SHORTCUT_STR "Q"
-#define MSG_UTILITIES_QUITREQ_TEXT_STR "Quit ToolManager?"
-#define MSG_UTILITIES_QUITREQ_GAD_STR "Yes|No"
+#define MSG_UTILITIES_QUITREQ_TEXT_STR "Are you sure you want to quit ToolManager?"
+#define MSG_UTILITIES_QUITREQ_GAD_STR "Ok|Cancel"
 
 #endif /* CATCOMP_STRINGS */
 

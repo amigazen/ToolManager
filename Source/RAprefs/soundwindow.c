@@ -1,7 +1,7 @@
 /*
- * soundwindow.c  RAprefs
+ * soundwindow.c  V2.2 / RAprefs
  *
- * Sound edit window: ReAction GUI (WindowObject + 3 string gadgets + OK/Cancel).
+ * Sound edit window: ReAction GUI (WindowObject + 3 string gadgets + Ok/Cancel).
  * Integrates via SubWindowRAObject and main loop RA_HandleInput path.
  *
  * (c) 1990-1993 Stefan Becker
@@ -21,31 +21,33 @@ struct SoundNode {
 #define G_SOUND_OK     4
 #define G_SOUND_CANCEL 5
 
+/* Gadget vanilla key data */
+#define KEY_NAME   0
+#define KEY_COMM   1
+#define KEY_AREXX  2
+#define KEY_OK     3
+#define KEY_CANCEL 4
+static char KeyArray[KEY_CANCEL+2];
+
 static struct SoundNode *CurrentNode;
 static Object *RASoundWindowObj;
+static Object *RASoundLayout;
 static Object *RASoundNameStrObj;
 static Object *RASoundCommStrObj;
 static Object *RASoundArexxStrObj;
-
-struct IClass *STRING_GetClass(void);
-
-static char *DuplicateRAString(Object *strObj)
-{
- STRPTR p;
- char *s;
-
- if (!strObj) return (char *)-1;
- p=NULL;
- GetAttr(STRINGA_TextVal,strObj,(ULONG *)&p);
- if (!p) return NULL;
- s=strdup(p);
- return s ? s : (char *)-1;
-}
 
 void InitSoundEditWindow(UWORD left, UWORD fheight)
 {
  (void)left;
  (void)fheight;
+
+ /* Init vanilla key array */
+ KeyArray[KEY_NAME]    =FindVanillaKey(AppStrings[MSG_WINDOW_NAME_GAD]);
+ KeyArray[KEY_COMM]    =FindVanillaKey(AppStrings[MSG_WINDOW_COMMAND_GAD]);
+ KeyArray[KEY_AREXX]   =FindVanillaKey(AppStrings[MSG_SOUNDWIN_AREXX_GAD]);
+ KeyArray[KEY_OK]      =FindVanillaKey(AppStrings[MSG_WINDOW_OK_GAD]);
+ KeyArray[KEY_CANCEL]  =FindVanillaKey(AppStrings[MSG_WINDOW_CANCEL_GAD]);
+ KeyArray[KEY_CANCEL+1]='\0';
 }
 
 void FreeSoundNode(struct Node *node)
@@ -68,81 +70,104 @@ struct Node *CopySoundNode(struct Node *node)
    if ((!orignode->sn_Node.ln_Name || (sn->sn_Node.ln_Name=strdup(orignode->sn_Node.ln_Name))) &&
        (!orignode->sn_Command || (sn->sn_Command=strdup(orignode->sn_Command))) &&
        (!orignode->sn_Port || (sn->sn_Port=strdup(orignode->sn_Port))))
-    return (struct Node *)sn;
+    return((struct Node *)sn);
   } else {
    if (sn->sn_Node.ln_Name=strdup(AppStrings[MSG_SOUNDWIN_NEWNAME]))
-    return (struct Node *)sn;
+    return((struct Node *)sn);
   }
   FreeSoundNode((struct Node *)sn);
  }
- return NULL;
+ return(NULL);
 }
 
+/* Main loop close callback */
 static void CloseRASoundWindow(void)
 {
  if (RASoundWindowObj) {
   DisposeObject(RASoundWindowObj);
   RASoundWindowObj=NULL;
  }
+ RASoundLayout=NULL;
  RASoundNameStrObj=NULL;
  RASoundCommStrObj=NULL;
  RASoundArexxStrObj=NULL;
 }
 
-static void *SoundOKGadgetFunc(void)
+/* OK gadget function. Empty fields are stored as NULL like the original. */
+static void *OKGadgetFunc(void)
 {
- char *nameStr;
- char *commStr;
- char *portStr;
  char *s;
 
- nameStr=DuplicateRAString(RASoundNameStrObj);
- commStr=DuplicateRAString(RASoundCommStrObj);
- portStr=DuplicateRAString(RASoundArexxStrObj);
- if (nameStr==(char *)-1 || commStr==(char *)-1 || portStr==(char *)-1) {
-  if (nameStr && nameStr!=(char *)-1) free(nameStr);
-  if (commStr && commStr!=(char *)-1) free(commStr);
-  if (portStr && portStr!=(char *)-1) free(portStr);
-  FreeSoundNode((struct Node *)CurrentNode);
-  CurrentNode=NULL;
-  return (void *)-1;
- }
+ /* Free old strings */
+ if (s=CurrentNode->sn_Node.ln_Name) free(s);
+ CurrentNode->sn_Node.ln_Name=NULL;
+ if (s=CurrentNode->sn_Command) free(s);
+ CurrentNode->sn_Command=NULL;
+ if (s=CurrentNode->sn_Port) free(s);
+ CurrentNode->sn_Port=NULL;
 
- s=CurrentNode->sn_Node.ln_Name;
- if (s) free(s);
- CurrentNode->sn_Node.ln_Name=nameStr ? nameStr : strdup("");
- s=CurrentNode->sn_Command;
- if (s) free(s);
- CurrentNode->sn_Command=commStr ? commStr : strdup("");
- s=CurrentNode->sn_Port;
- if (s) free(s);
- CurrentNode->sn_Port=portStr ? portStr : strdup("");
+ /* Duplicate new strings */
+ if (((CurrentNode->sn_Node.ln_Name=DuplicateRAString(RASoundNameStrObj))
+       != (char *) -1) &&
+     ((CurrentNode->sn_Command=DuplicateRAString(RASoundCommStrObj))
+       != (char *) -1) &&
+     ((CurrentNode->sn_Port=DuplicateRAString(RASoundArexxStrObj))
+       != (char *) -1))
+  return((void *)CurrentNode);
 
- return (void *)CurrentNode;
+ /* Couldn't copy strings: -1 must not reach FreeSoundNode() */
+ if (CurrentNode->sn_Node.ln_Name==(char *)-1) CurrentNode->sn_Node.ln_Name=NULL;
+ if (CurrentNode->sn_Command==(char *)-1) CurrentNode->sn_Command=NULL;
+ if (CurrentNode->sn_Port==(char *)-1) CurrentNode->sn_Port=NULL;
+ FreeSoundNode((struct Node *)CurrentNode);
+ CurrentNode=NULL;
+ return((void *)-1);
 }
 
-BOOL HandleRASoundWindowEvent(Object *windowObj, ULONG result, UWORD code)
+/* Cancel/close: discard the copied node */
+static void *CancelFunc(void)
 {
- (void)windowObj;
+ if (CurrentNode) {
+  FreeSoundNode((struct Node *)CurrentNode);
+  CurrentNode=NULL;
+ }
+ return((void *)-1);
+}
 
- switch (result) {
+static BOOL HandleRASoundWindowEvent(Object *windowObj, ULONG result, UWORD code)
+{
+ (void)code;
+
+ switch (result & WMHI_CLASSMASK) {
   case WMHI_CLOSEWINDOW:
-   if (CurrentNode) { FreeSoundNode((struct Node *)CurrentNode); CurrentNode=NULL; }
-   SubWindowRAReturnData=(void *)-1;
-   return TRUE;
+   SubWindowRAReturnData=CancelFunc();
+   return(TRUE);
+
   case WMHI_GADGETUP:
-   switch (code) {
-    case G_SOUND_OK:
-     SubWindowRAReturnData=SoundOKGadgetFunc();
-     return TRUE;
-    case G_SOUND_CANCEL:
-     if (CurrentNode) { FreeSoundNode((struct Node *)CurrentNode); CurrentNode=NULL; }
-     SubWindowRAReturnData=(void *)-1;
-     return TRUE;
+   switch (result & WMHI_GADGETMASK) {
+    case G_SOUND_OK:     SubWindowRAReturnData=OKGadgetFunc();
+                         return(TRUE);
+    case G_SOUND_CANCEL: SubWindowRAReturnData=CancelFunc();
+                         return(TRUE);
+   }
+   break;
+
+  case WMHI_VANILLAKEY:
+   switch (MatchVanillaKey((UBYTE)(result & WMHI_KEYMASK),KeyArray)) {
+    case KEY_NAME:   ActivateRAGadget(RASoundLayout,windowObj,RASoundNameStrObj);
+                     break;
+    case KEY_COMM:   ActivateRAGadget(RASoundLayout,windowObj,RASoundCommStrObj);
+                     break;
+    case KEY_AREXX:  ActivateRAGadget(RASoundLayout,windowObj,RASoundArexxStrObj);
+                     break;
+    case KEY_OK:     SubWindowRAReturnData=OKGadgetFunc();
+                     return(TRUE);
+    case KEY_CANCEL: SubWindowRAReturnData=CancelFunc();
+                     return(TRUE);
    }
    break;
  }
- return FALSE;
+ return(FALSE);
 }
 
 BOOL OpenSoundEditWindow(struct Node *node, struct Window *parent)
@@ -150,10 +175,11 @@ BOOL OpenSoundEditWindow(struct Node *node, struct Window *parent)
  Object *layout;
  struct Window *w;
 
+ if (RASoundWindowObj) return(FALSE);
  if (!(CurrentNode=(struct SoundNode *)CopySoundNode(node)))
-  return FALSE;
+  return(FALSE);
 
- layout=VGroupObject,
+ RASoundLayout=layout=VGroupObject,
   LAYOUT_SpaceOuter,TRUE,
   LAYOUT_SpaceInner,TRUE,
   LAYOUT_BevelStyle,BVS_THIN,
@@ -161,6 +187,7 @@ BOOL OpenSoundEditWindow(struct Node *node, struct Window *parent)
    RASoundNameStrObj=StringObject,
     GA_ID,G_SOUND_NAME,
     GA_RelVerify,TRUE,
+    GA_TabCycle,TRUE,
     STRINGA_TextVal,CurrentNode->sn_Node.ln_Name ? CurrentNode->sn_Node.ln_Name : "",
     STRINGA_MaxChars,SGBUFLEN,
    EndMember,
@@ -169,6 +196,7 @@ BOOL OpenSoundEditWindow(struct Node *node, struct Window *parent)
    RASoundCommStrObj=StringObject,
     GA_ID,G_SOUND_COMM,
     GA_RelVerify,TRUE,
+    GA_TabCycle,TRUE,
     STRINGA_TextVal,CurrentNode->sn_Command ? CurrentNode->sn_Command : "",
     STRINGA_MaxChars,SGBUFLEN,
    EndMember,
@@ -177,6 +205,7 @@ BOOL OpenSoundEditWindow(struct Node *node, struct Window *parent)
    RASoundArexxStrObj=StringObject,
     GA_ID,G_SOUND_AREXX,
     GA_RelVerify,TRUE,
+    GA_TabCycle,TRUE,
     STRINGA_TextVal,CurrentNode->sn_Port ? CurrentNode->sn_Port : "",
     STRINGA_MaxChars,SGBUFLEN,
    EndMember,
@@ -188,14 +217,15 @@ BOOL OpenSoundEditWindow(struct Node *node, struct Window *parent)
  EndGroup;
 
  if (!layout) {
-  FreeSoundNode((struct Node *)CurrentNode);
-  CurrentNode=NULL;
-  return FALSE;
+  RASoundLayout=NULL;
+  CancelFunc();
+  return(FALSE);
  }
 
  RASoundWindowObj=WindowObject,
   WA_PubScreen,PublicScreen,
   WA_Flags,WFLG_CLOSEGADGET|WFLG_DRAGBAR|WFLG_DEPTHGADGET|WFLG_RMBTRAP|WFLG_ACTIVATE,
+  WA_IDCMP,IDCMP_CLOSEWINDOW|IDCMP_GADGETUP|IDCMP_VANILLAKEY,
   WA_Title,AppStrings[MSG_SOUNDWIN_TITLE],
   WINDOW_RefWindow,parent,
   WINDOW_Position,WPOS_CENTERWINDOW,
@@ -204,35 +234,40 @@ BOOL OpenSoundEditWindow(struct Node *node, struct Window *parent)
 
  if (!RASoundWindowObj) {
   DisposeObject(layout);
-  FreeSoundNode((struct Node *)CurrentNode);
-  CurrentNode=NULL;
-  return FALSE;
+  RASoundLayout=NULL;
+  CancelFunc();
+  return(FALSE);
  }
 
  if (!(w=(struct Window *)RA_OpenWindow(RASoundWindowObj))) {
   DisposeObject(RASoundWindowObj);
   RASoundWindowObj=NULL;
+  RASoundLayout=NULL;
   RASoundNameStrObj=NULL;
   RASoundCommStrObj=NULL;
   RASoundArexxStrObj=NULL;
-  FreeSoundNode((struct Node *)CurrentNode);
-  CurrentNode=NULL;
-  return FALSE;
+  CancelFunc();
+  return(FALSE);
  }
 
  CurrentWindow=w;
  SubWindowPort=w->UserPort;
+ SubWindowHandler=NULL;
  SubWindowRAObject=RASoundWindowObj;
  SubWindowRAHandler=HandleRASoundWindowEvent;
  SubWindowRACloseFunc=CloseRASoundWindow;
 
- return TRUE;
+ /* Activate first gadget */
+ ActivateRAGadget(RASoundLayout,RASoundWindowObj,RASoundNameStrObj);
+
+ return(TRUE);
 }
 
+/* The ReAction sound window is driven by HandleRASoundWindowEvent() */
 void *HandleSoundEditWindowIDCMP(struct IntuiMessage *msg)
 {
  (void)msg;
- return NULL;
+ return(NULL);
 }
 
 struct Node *ReadSoundNode(UBYTE *buf, ULONG size)
@@ -251,10 +286,10 @@ struct Node *ReadSoundNode(UBYTE *buf, ULONG size)
   if ((!(sbits & SOPO_NAME) || (sn->sn_Node.ln_Name=GetConfigStr(&ptr))) &&
       (!(sbits & SOPO_COMMAND) || (sn->sn_Command=GetConfigStr(&ptr))) &&
       (!(sbits & SOPO_PORT) || (sn->sn_Port=GetConfigStr(&ptr))))
-   return (struct Node *)sn;
+   return((struct Node *)sn);
   FreeSoundNode((struct Node *)sn);
  }
- return NULL;
+ return(NULL);
 }
 
 BOOL WriteSoundNode(struct IFFHandle *iff, UBYTE *buf, struct Node *node)
@@ -270,8 +305,8 @@ BOOL WriteSoundNode(struct IFFHandle *iff, UBYTE *buf, struct Node *node)
  spo->spo_StringBits=sbits;
  sbits=ptr-buf;
 
- if (PushChunk(iff,0,ID_TMSO,sbits)) return FALSE;
- if (WriteChunkBytes(iff,buf,sbits)!=sbits) return FALSE;
- if (PopChunk(iff)) return FALSE;
- return TRUE;
+ if (PushChunk(iff,0,ID_TMSO,sbits)) return(FALSE);
+ if (WriteChunkBytes(iff,buf,sbits)!=sbits) return(FALSE);
+ if (PopChunk(iff)) return(FALSE);
+ return(TRUE);
 }

@@ -15,11 +15,11 @@ all: $(dest)
 $(dest): ToolManager.o
 	slink FROM sc:lib/c.o + ToolManager.o TO $(dest) LIB $(ldlibs)
 
-ToolManager.o: ToolManager.c
+ToolManager.o: ToolManager.c /locale/toolmanager.h
 	sc $(opts) ToolManager.c
 
 clean:
 	-delete \#?.o $(dest) quiet
 
 install:
-	-copy $(dest) WBStartup:$(dest) clone
+	-copy $(dest) //SYS/WBStartup/$(dest) clone

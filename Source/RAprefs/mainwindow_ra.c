@@ -88,6 +88,18 @@
 
 #define RA_WINDOW_IDCMP (IDCMP_CLOSEWINDOW|IDCMP_REFRESHWINDOW|IDCMP_GADGETUP|IDCMP_MENUPICK|IDCMP_VANILLAKEY)
 
+/* Gadget vanilla key data (same keys as the GadTools main window) */
+#define KEY_TYPE   0
+#define KEY_SORT   1
+#define KEY_NEW    2
+#define KEY_EDIT   3
+#define KEY_COPY   4
+#define KEY_SAVE   5
+#define KEY_USE    6
+#define KEY_TEST   7
+#define KEY_CANCEL 8
+static char KeyArray[KEY_CANCEL+2];
+
 /* Edit windows function tables (same as mainwindow.c) */
 OpenWindowFuncPtr OpenEditWindowFunctions[TMOBJTYPES]={
  OpenExecEditWindow,
@@ -184,11 +196,19 @@ static void DetachObjectList(void)
  FreeBrowserList();
 }
 
+/* Re-attach the list and restore selection/scroll position like GTLV_Top +
+   GTLV_Selected in the GadTools main window */
 static void AttachObjectList(void)
 {
  BuildBrowserList();
  SetGadgetAttrs((struct Gadget *)GL[G_ObjList],w,NULL,LISTBROWSER_Labels,(ULONG)&browserList,
-   LISTBROWSER_ShowSelected,TRUE,TAG_END);
+   LISTBROWSER_ShowSelected,TRUE,
+   LISTBROWSER_Top,(ULONG)CurrentTop,
+   LISTBROWSER_Selected,(ULONG)CurrentOrd,
+   TAG_END);
+ if (CurrentOrd>=0)
+  SetGadgetAttrs((struct Gadget *)GL[G_ObjList],w,NULL,
+    LISTBROWSER_MakeVisible,(ULONG)CurrentOrd,TAG_END);
 }
 
 static void DisableObjectGadgets(BOOL disable)
@@ -308,41 +328,86 @@ static void CopyGadgetFunc(void)
  }
 }
 
+/*
+ * Save: write the official ENVARC:ToolManager/toolmanager.prefs, copy it to
+ * ENV:ToolManager/toolmanager.prefs (the commodity's notify reloads it) and
+ * mirror to the legacy flat ENV:ToolManager.prefs so a commodity still
+ * watching the old name reloads and then switches to the official file.
+ * Both drawers are created when missing (fresh system).
+ */
 static void *SaveGadgetFunc(void)
 {
  void *rc=NULL;
 
+ DEBUG_PUTSTR("RAprefs: Save\n");
  DisableWindow(w,&DummyReq);
- if (WriteConfigFile((char *)SavePrefsFileName))
-  if (CopyFile((char *)SavePrefsFileName,(char *)PrefsFileName))
-   rc=(void *)1;
-  else
-   ConfigWriteError((char *)PrefsFileName);
- else
-  ConfigWriteError((char *)SavePrefsFileName);
+
+ if (!EnsurePrefsDir(TMPREFSSAVE_DIR) || !EnsurePrefsDir(TMPREFSUSE_DIR)) {
+  ConfigWriteError((char *)TMPREFSSAVE);
+ } else if (!WriteConfigFile((char *)TMPREFSSAVE)) {
+  ConfigWriteError((char *)TMPREFSSAVE);
+ } else if (!CopyFile((char *)TMPREFSSAVE,(char *)TMPREFSUSE)) {
+  ConfigWriteError((char *)TMPREFSUSE);
+ } else {
+  strcpy(SavePrefsFileName,TMPREFSSAVE);
+  strcpy(PrefsFileName,TMPREFSUSE);
+  CopyFile((char *)TMPREFSUSE,(char *)TMPREFSUSE_OLD);
+  rc=(void *) 1;
+ }
+
+ EnableWindow(w,&DummyReq,RA_WINDOW_IDCMP);
+ return(rc);
+}
+
+/* Write ENV:ToolManager/toolmanager.prefs (+ legacy mirror). Shared by
+   Use (closes the program) and Test (window stays open). */
+static BOOL WriteEnvPrefs(void)
+{
+ BOOL rc=FALSE;
+
+ DisableWindow(w,&DummyReq);
+
+ if (!EnsurePrefsDir(TMPREFSUSE_DIR)) {
+  ConfigWriteError((char *)TMPREFSUSE);
+ } else if (!WriteConfigFile((char *)TMPREFSUSE)) {
+  ConfigWriteError((char *)TMPREFSUSE);
+ } else {
+  strcpy(PrefsFileName,TMPREFSUSE);
+  CopyFile((char *)TMPREFSUSE,(char *)TMPREFSUSE_OLD);
+  rc=TRUE;
+ }
+
  EnableWindow(w,&DummyReq,RA_WINDOW_IDCMP);
  return(rc);
 }
 
 static void *UseGadgetFunc(void)
 {
- void *rc=NULL;
-
- DisableWindow(w,&DummyReq);
- if (WriteConfigFile((char *)PrefsFileName))
-  rc=(void *)1;
- else
-  ConfigWriteError((char *)PrefsFileName);
- EnableWindow(w,&DummyReq,RA_WINDOW_IDCMP);
- return(rc);
+ DEBUG_PUTSTR("RAprefs: Use\n");
+ return(WriteEnvPrefs() ? (void *) 1 : NULL);
 }
 
 static void TestGadgetFunc(void)
 {
- DisableWindow(w,&DummyReq);
- if (!WriteConfigFile((char *)PrefsFileName))
-  ConfigWriteError((char *)PrefsFileName);
- EnableWindow(w,&DummyReq,RA_WINDOW_IDCMP);
+ DEBUG_PUTSTR("RAprefs: Test\n");
+ WriteEnvPrefs();
+}
+
+/* Select list entry ord (-1 = none) after a list browser click */
+static void SelectListEntry(LONG ord)
+{
+ LONG i;
+
+ CurrentOrd=ord;
+ CurrentTop=(CurrentOrd>ListViewRows-4) ? CurrentOrd-ListViewRows+4 : 0;
+ CurrentNode=NULL;
+ if (CurrentOrd>=0) {
+  CurrentNode=GetHead(CurrentList);
+  for (i=0; (i<CurrentOrd) && CurrentNode; i++)
+   CurrentNode=GetSucc(CurrentNode);
+ }
+ if (!CurrentNode) CurrentOrd=-1;
+ DisableObjectGadgets(CurrentNode==NULL);
 }
 
 void InitRAMainWindow(UWORD left, UWORD fheight)
@@ -377,6 +442,18 @@ void InitRAMainWindow(UWORD left, UWORD fheight)
  mdata[MENU_CRICONS].nm_Label  =AppStrings[IX_MAINWIN_CREATEICONS_MENU_LABEL];
  mdata[MENU_CRICONS].nm_CommKey=AppStrings[IX_MAINWIN_CREATEICONS_MENU_SHORTCUT];
  mdata[MENU_CRICONS].nm_Flags  =CHECKIT|MENUTOGGLE|(CreateIcons ? CHECKED : 0);
+
+ /* Init vanilla key array */
+ KeyArray[KEY_TYPE]  =FindVanillaKey(AppStrings[IX_MAINWIN_TYPE_GAD]);
+ KeyArray[KEY_SORT]  =FindVanillaKey(AppStrings[IX_MAINWIN_SORT_GAD]);
+ KeyArray[KEY_NEW]   =FindVanillaKey(AppStrings[IX_MAINWIN_NEW_GAD]);
+ KeyArray[KEY_EDIT]  =FindVanillaKey(AppStrings[IX_MAINWIN_EDIT_GAD]);
+ KeyArray[KEY_COPY]  =FindVanillaKey(AppStrings[IX_MAINWIN_COPY_GAD]);
+ KeyArray[KEY_SAVE]  =FindVanillaKey(AppStrings[IX_MAINWIN_SAVE_GAD]);
+ KeyArray[KEY_USE]   =FindVanillaKey(AppStrings[IX_MAINWIN_USE_GAD]);
+ KeyArray[KEY_TEST]  =FindVanillaKey(AppStrings[IX_MAINWIN_TEST_GAD]);
+ KeyArray[KEY_CANCEL]=FindVanillaKey(AppStrings[IX_WINDOW_CANCEL_GAD]);
+ KeyArray[KEY_CANCEL+1]='\0';
 
  InitRequester(&DummyReq);
 }
@@ -669,8 +746,10 @@ static BOOL DoMenuPick(USHORT menunum)
     }
     break;
    case MENU_ABOUT: {
-     es.es_TextFormat="ToolManager " TMVERSION "." TMREVISION " (" __COMMODORE_DATE__ ")\nFreely distributable\n(c) " TMCRYEAR "  Stefan Becker";
-     es.es_GadgetFormat=AppStrings[IX_FILEREQ_CANCEL_GAD];
+     es.es_TextFormat="ToolManager " TMVERSION "." TMREVISION " " __COMMODORE_DATE__ "\n\n"
+                      "(c) " TMCRYEARORIG " Stefan Becker\n"
+                      "(c) " TMCRYEAR " amigazen project\n\n";
+     es.es_GadgetFormat=AppStrings[IX_FILEREQ_OK_GAD];
      DisableWindow(w,&DummyReq);
      EasyRequest(w,&es,NULL,NULL);
      EnableWindow(w,&DummyReq,RA_WINDOW_IDCMP);
@@ -721,7 +800,6 @@ BOOL HandleRAMainWindowEvent(Object *windowObj, ULONG result, UWORD code)
 {
  ULONG gadid;
  void *closeval;
- ULONG i;
  struct Node *pred;
  struct Node *succ;
  struct Node *tmpnode;
@@ -740,17 +818,18 @@ BOOL HandleRAMainWindowEvent(Object *windowObj, ULONG result, UWORD code)
      break;
     case G_ObjList: {
      LONG ord;
+     ULONG relevent;
 
-     ord=(LONG)((code==(UWORD)~0) ? -1 : code);
-     CurrentOrd=ord;
-     CurrentTop=(CurrentOrd>ListViewRows-4) ? CurrentOrd-ListViewRows+4 : 0;
-     if (CurrentOrd>=0) {
-      CurrentNode=GetHead(CurrentList);
-      for (i=0; i<(ULONG)CurrentOrd && CurrentNode; i++)
-       CurrentNode=GetSucc(CurrentNode);
-     } else
-      CurrentNode=NULL;
-     DisableObjectGadgets(CurrentNode==NULL);
+     ord=-1;
+     relevent=0;
+     GetAttr(LISTBROWSER_Selected,GL[G_ObjList],(ULONG *)&ord);
+     GetAttr(LISTBROWSER_RelEvent,GL[G_ObjList],&relevent);
+     SelectListEntry(ord);
+
+     /* Double click opens the edit window (GadTools: DoubleClick() on the
+        same entry). list browser reports it as LBRE_DOUBLECLICK. */
+     if ((relevent==LBRE_DOUBLECLICK) && CurrentNode && !UpdateWindow)
+      EditGadgetFunc(CurrentNode);
      break;
     }
     case G_Top:
@@ -845,8 +924,44 @@ BOOL HandleRAMainWindowEvent(Object *windowObj, ULONG result, UWORD code)
   case WMHI_MENUPICK:
    return DoMenuPick((USHORT)code);
 
-  case WMHI_VANILLAKEY:
-   /* Optional: map key shortcuts; same as original KeyArray */
+  case WMHI_VANILLAKEY: {
+    UBYTE key=(UBYTE)(result&WMHI_KEYMASK);
+
+    /* Keys are ignored while an edit/select window is open */
+    if (UpdateWindow) break;
+
+    switch (MatchVanillaKey(key,KeyArray)) {
+     case KEY_TYPE: {
+       ULONG type;
+
+       /* Forward or backward cycle? */
+       if (islower(key))
+        type=(CurrentListNumber+1) % TMOBJTYPES;
+       else
+        type=(CurrentListNumber>0) ? CurrentListNumber-1 : TMOBJTYPE_ACCESS;
+
+       SetGadgetAttrs((struct Gadget *)GL[G_ObjType],w,NULL,
+                      CHOOSER_Active,type,TAG_END);
+       TypeGadgetFunc(type);
+      }
+      break;
+     case KEY_SORT:   SortGadgetFunc();
+                      break;
+     case KEY_NEW:    EditGadgetFunc(NULL);
+                      break;
+     case KEY_EDIT:   if (CurrentNode) EditGadgetFunc(CurrentNode);
+                      break;
+     case KEY_COPY:   CopyGadgetFunc();
+                      break;
+     case KEY_SAVE:   closeval=SaveGadgetFunc();
+                      return (BOOL)(closeval!=NULL);
+     case KEY_USE:    closeval=UseGadgetFunc();
+                      return (BOOL)(closeval!=NULL);
+     case KEY_TEST:   TestGadgetFunc();
+                      break;
+     case KEY_CANCEL: return TRUE;
+    }
+   }
    break;
 
   default:

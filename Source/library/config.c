@@ -462,27 +462,63 @@ static ReadConfigFuncPtr ReadConfigFunctions[TMOBJTYPES]={
 /* Read config file */
 void ReadConfig(void)
 {
+ BPTR stream;
+
+ TMLog("ReadConfig: begin");
+ ResolvePrefsFileName();
+ TMLog(PrefsFileName);
+
  /* Open IFF parsing library */
  if (IFFParseBase=OpenLibrary("iffparse.library",0)) {
   struct IFFHandle *iff;
 
+  TMLog("ReadConfig: iffparse open");
   DEBUG_PUTSTR("IFF Library opened.\n");
 
   /* Alloc IFF handle */
   if (iff=AllocIFF()) {
 
+   TMLogU("ReadConfig: AllocIFF", (ULONG)iff);
    DEBUG_PRINTF("IFF Handle (0x%08lx)\n",iff);
 
-   /* Open IFF file */
-   if (iff->iff_Stream=Open(PrefsFileName,MODE_OLDFILE)) {
+   /* Official path first, then legacy flat ENV:ToolManager.prefs.
+      Skip empty official files so a truncated write does not block fallback. */
+   TMLog("ReadConfig: Open prefs");
+   stream=Open(TMPREFSUSE,MODE_OLDFILE);
+   if (stream) {
+    LONG endpos;
+
+    /* Seek() returns the PREVIOUS position, so the file size is the
+       result of seeking back to the beginning after seeking to the end. */
+    Seek(stream,0,OFFSET_END);
+    endpos=Seek(stream,0,OFFSET_BEGINNING);
+    if (endpos<=0) {
+     TMLog("ReadConfig: official empty, try legacy");
+     Close(stream);
+     stream=0;
+    } else {
+     strcpy(PrefsFileName,TMPREFSUSE);
+     TMLog("ReadConfig: using official path");
+    }
+   }
+   if (!stream) {
+    TMLog("ReadConfig: try legacy path");
+    stream=Open(TMPREFSUSE_OLD,MODE_OLDFILE);
+    if (stream) {
+     strcpy(PrefsFileName,TMPREFSUSE_OLD);
+    }
+   }
+   if (iff->iff_Stream=stream) {
     /* Init IFF handle */
     InitIFFasDOS(iff);
 
+    TMLogU("ReadConfig: stream", (ULONG)iff->iff_Stream);
     DEBUG_PRINTF("IFF Stream (0x%08lx)\n",iff->iff_Stream);
 
     /* Open IFF handle */
     if (!OpenIFF(iff,IFFF_READ)) {
 
+     TMLog("ReadConfig: OpenIFF READ ok");
      DEBUG_PUTSTR("IFF Opened\n");
 
      /* Start IFF parsing */
@@ -505,6 +541,7 @@ void ReadConfig(void)
        /* First stop chunk encountered */
        struct StoredProperty *sp;
 
+       TMLog("ReadConfig: FORM PREF scan ok");
        /* Get pointer to PRHD chunk */
        if (sp=FindProp(iff,ID_PREF,ID_PRHD)) {
         struct PrefHeader *ph=(struct PrefHeader *) sp->sp_Data;
@@ -513,6 +550,7 @@ void ReadConfig(void)
         if (ph->ph_Version==TMPREFSVERSION) {
 
          MenuConfigCount=0;  /* for menu parent-key indexing (V44/V45) */
+         TMLog("ReadConfig: version ok, parsing chunks");
 
          /* Parse IFF chunks */
          do {
@@ -522,6 +560,8 @@ void ReadConfig(void)
 
            DEBUG_PRINTF("chunk ID: 0x%08lx",cn->cn_ID);
            DEBUG_PRINTF(" size: 0x%08lx",cn->cn_Size);
+           TMLogU("ReadConfig: chunk ID", (ULONG)cn->cn_ID);
+           TMLogU("ReadConfig: chunk size", (ULONG)cn->cn_Size);
 
            /* Read IFF chunk according to chunk ID */
            switch(cn->cn_ID) {
@@ -551,21 +591,28 @@ void ReadConfig(void)
             ULONG sizebuf=sizechunk+sizeof(struct ConfigBufNode);
             struct ConfigBufNode *cbn;
 
-            /* Allocate memory for config buffer */
-            if (cbn=AllocMem(sizebuf,MEMF_PUBLIC)) {
-             /* Read chunk, interpret contents & create object */
-             if ((ReadChunkBytes(iff,cbn+1,sizechunk)==sizechunk) &&
-                 (*ReadConfigFunctions[type])(cbn)) {
-              /* Set size */
+            /* Allocate memory for config buffer. MEMF_CLEAR so unread
+               header fields are safe; cbn_Size must be valid before
+               ReadMenuConfig (and peers) interpret the chunk. */
+            if (cbn=AllocMem(sizebuf,MEMF_PUBLIC|MEMF_CLEAR)) {
+             TMLogU("ReadConfig: create type", (ULONG)type);
+             if (ReadChunkBytes(iff,cbn+1,sizechunk)==sizechunk) {
               cbn->cbn_Size=sizebuf;
-
-              /* Add node */
-              AddTail(&ConfigBufList,(struct Node *) cbn);
-              cbn=NULL;
+              if ((*ReadConfigFunctions[type])(cbn)) {
+               AddTail(&ConfigBufList,(struct Node *) cbn);
+               cbn=NULL;
+               TMLog("ReadConfig: object created");
+              } else {
+               TMLog("ReadConfig: create object FAIL");
+              }
+             } else {
+              TMLog("ReadConfig: ReadChunkBytes FAIL");
              }
 
              /* Error: free buffer */
              if (cbn) FreeMem(cbn,sizebuf);
+            } else {
+             TMLog("ReadConfig: AllocMem FAIL");
             }
 
             DEBUG_PRINTF("cbn: 0x%08lx\n",cbn);
@@ -574,32 +621,72 @@ void ReadConfig(void)
           }
          /* Next parse step */
          } while (!ParseIFF(iff,IFFPARSE_SCAN));
+         TMLog("ReadConfig: chunk loop done");
+        } else {
+         TMLog("ReadConfig: bad prefs version");
         }
+       } else {
+        TMLog("ReadConfig: no PRHD");
        }
+      } else {
+       TMLog("ReadConfig: FORM setup/scan FAIL");
       }
+     } else {
+      TMLog("ReadConfig: first ParseIFF STEP FAIL");
      }
+     TMLog("ReadConfig: CloseIFF");
      CloseIFF(iff);
+    } else {
+     TMLog("ReadConfig: OpenIFF READ FAIL");
     }
+    TMLog("ReadConfig: Close stream");
     Close(iff->iff_Stream);
+   } else {
+    TMLog("ReadConfig: Open prefs FAIL");
    }
+   TMLog("ReadConfig: FreeIFF");
    FreeIFF(iff);
+  } else {
+   TMLog("ReadConfig: AllocIFF FAIL");
   }
+  TMLog("ReadConfig: CloseLibrary iffparse");
   CloseLibrary(IFFParseBase);
+ } else {
+  TMLog("ReadConfig: OpenLibrary iffparse FAIL");
  }
+ TMLog("ReadConfig: end");
 }
 
 /* Free config buffers */
 void FreeConfig(void)
 {
  struct ConfigBufNode *cbn;
+ ULONG guard;
 
+ TMLog("FreeConfig: begin");
  /* List valid? */
  if (clistinit) {
-  /* Scan list, remove head entry */
-  while (cbn=(struct ConfigBufNode *) RemHead(&ConfigBufList))
-   /* Free entry */
-   FreeMem(cbn,cbn->cbn_Size);
+  /* Scan list, remove head entry. Guard against a corrupted lh_Head
+     spinning forever after a bad prior free. */
+  for (guard=0; guard<512; guard++) {
+   ULONG sz;
+
+   cbn=(struct ConfigBufNode *)RemHead(&ConfigBufList);
+   if (!cbn) {
+    break;
+   }
+   sz=cbn->cbn_Size;
+   TMLogU("FreeConfig: FreeMem", (ULONG)cbn);
+   TMLogU("FreeConfig: size", sz);
+   /* Refuse absurd sizes (chunk+header); avoids FreeMem heap smash. */
+   if (sz<sizeof(struct ConfigBufNode) || sz>0x00100000UL) {
+    TMLog("FreeConfig: BAD size - abort list walk");
+    break;
+   }
+   FreeMem(cbn,sz);
+  }
 
   clistinit=FALSE;
  }
+ TMLog("FreeConfig: end");
 }

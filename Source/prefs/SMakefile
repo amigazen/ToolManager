@@ -2,13 +2,13 @@
 # SAS/C smakefile for ToolManager preferences program.
 # Run from Source/prefs: smake
 # Builds ToolManager prefs editor (main window, object editors, ASL requesters).
-# For debug build add DEFINE DEBUG=1 to opts.
+# For serial debug: add DEFINE DEBUG=1 to SCOPTIONS and lib:debug.lib to ldlibs.
 #
 inc = //SDK/include
-# Parent (..) and locale so ToolManagerPrefs.h and locale/toolmanager.h are found
+# Parent (/) and locale so ToolManagerPrefs.h and locale/toolmanager.h are found
 opts = NOLINK INCLUDEDIR=$(inc) INCLUDEDIR=/ INCLUDEDIR=/locale 
 
-ldlibs = lib:sc.lib lib:amiga.lib lib:debug.lib lib:network.lib
+ldlibs = lib:sc.lib lib:amiga.lib
 
 prefs_objs = main.o locale.o gadget.o mainwindow.o execwindow.o imagewindow.o\
  soundwindow.o menuwindow.o iconwindow.o dockwindow.o docklistwindow.o\
@@ -24,7 +24,7 @@ $(dest): $(prefs_objs)
 
 main.o: main.c ToolManagerConf.h
 	sc $(opts) main.c
-locale.o: locale.c ToolManagerConf.h
+locale.o: locale.c ToolManagerConf.h /locale/toolmanager.h
 	sc $(opts) locale.c
 gadget.o: gadget.c ToolManagerConf.h
 	sc $(opts) gadget.c
@@ -67,4 +67,4 @@ clean:
 	-delete \#?.o $(dest) quiet
 
 install:
-	-copy $(dest) Prefs:$(dest) clone
+	-copy $(dest) //SYS/Prefs/$(dest) clone

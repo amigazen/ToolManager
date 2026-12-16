@@ -559,18 +559,13 @@ void *HandleIconEditWindowIDCMP(struct IntuiMessage *msg)
                         break;
     case GAD_YPOS_INT:  MoveMoveWindow();
                         break;
-    case GAD_POSITION:  /* Move window open? */
-                        if (MoveWindowPtr)
-                         /* Yes. Close move window */
-                         CloseMoveWindow();
-                        else {
-                         /* No. Open it! */
-                         MoveWindowOffX=WBXOffset;
-                         MoveWindowOffY=WBYOffset;
-
-                         /* Open move window */
-                         OpenMoveWindow(w,gdata[GAD_XPOS_INT].gadget,
-                                          gdata[GAD_YPOS_INT].gadget);
+    case GAD_POSITION:  if (MoveWindowPtr) {
+                         RequestCloseMoveWindow();
+                        } else {
+                         RequestOpenMoveWindow(w,
+                           gdata[GAD_XPOS_INT].gadget,
+                           gdata[GAD_YPOS_INT].gadget,
+                           WBXOffset,WBYOffset);
                         }
                         break;
     case GAD_SHOWNAME:  /* Toggle flag */

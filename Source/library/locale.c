@@ -10,7 +10,7 @@
 
 /* Broker port data */
 struct NewBroker BrokerData={NB_VERSION,ToolManagerName, "ToolManager",
-                             NULL,NBU_UNIQUE,0,0,NULL,0};
+                             NULL,NBU_UNIQUE|NBU_NOTIFY,COF_SHOW_HIDE,0,NULL,0};
 
 /* Menu data */
 struct NewMenu DockMenu[]={

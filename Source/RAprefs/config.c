@@ -241,6 +241,23 @@ BOOL WriteConfigFile(char *filename)
  return(rc);
 }
 
+/*
+ * Copy completed prefs into the official ENV: path (WB USE tooltype /
+ * CLI USE). Creates ENV:ToolManager first so the copy cannot fail on a
+ * fresh system, then points PrefsFileName at the official file.
+ */
+BOOL InstallEnvPrefsFrom(char *source)
+{
+ if (!EnsurePrefsDir(TMPREFSUSE_DIR)) {
+  return(FALSE);
+ }
+ if (!CopyFile(source,(char *)TMPREFSUSE)) {
+  return(FALSE);
+ }
+ strcpy(PrefsFileName,TMPREFSUSE);
+ return(TRUE);
+}
+
 /* Read one config string and correct pointer */
 char *GetConfigStr(UBYTE **buf)
 {

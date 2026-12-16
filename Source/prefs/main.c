@@ -36,8 +36,12 @@ static char YesString[]="Y|Yes";
 /* Open resources */
 static BOOL OpenResources(void)
 {
- if (!(UtilityBase=OpenLibrary("utility.library",47))) return(FALSE);
+ /* V37 is enough for TagItem helpers; V47 wrongly fails on OS 3.1 and can
+    NULL out a base that SAS/C autoopen already filled. */
+ if (!(UtilityBase=OpenLibrary("utility.library",37))) return(FALSE);
  if (!(IFFParseBase=OpenLibrary("iffparse.library",37))) return(FALSE);
+ /* GetDiskObjectNew / FindToolType need icon.library before any WB startup path. */
+ if (!(IconBase=OpenLibrary("icon.library",37))) return(FALSE);
  if (!(PrefsPort=CreateMsgPort())) return(FALSE);
  PrefsPort->mp_Node.ln_Pri=-127;
  PrefsPort->mp_Node.ln_Name=(char *)PrefsPortName;
@@ -67,6 +71,10 @@ static void CloseResources(void)
   RemPort(PrefsPort);
   DeleteMsgPort(PrefsPort);
  }
+ if (IconBase) {
+  CloseLibrary(IconBase);
+  IconBase=NULL;
+ }
  if (IFFParseBase) CloseLibrary(IFFParseBase);
  if (UtilityBase) CloseLibrary(UtilityBase);
 }
@@ -92,30 +100,46 @@ BOOL CopyFile(char *source, char *dest)
  char *copybuf;
  BOOL rc=FALSE;
 
+ PrefLog("CopyFile: begin");
+ PrefLog(source ? source : "(null src)");
+ PrefLog(dest ? dest : "(null dest)");
+
  /* Allocate copy buffer */
  if (copybuf=malloc(2048)) {
   BPTR infh;
 
   /* Open source file */
+  PrefLog("CopyFile: Open source");
   if (infh=Open(source,MODE_OLDFILE)) {
    BPTR outfh;
 
-   /* Open destination file */
+   /* Open destination - truncates; ENV: Close may notify commodity. */
+   PrefLog("CopyFile: Open dest MODE_NEWFILE");
    if (outfh=Open(dest,MODE_NEWFILE)) {
     LONG n;
 
+    PrefLog("CopyFile: copying");
     /* Copy file */
     while ((n=Read(infh,copybuf,2048))>0) Write(outfh,copybuf,n);
 
     /* No error? */
     if (n==0) rc=TRUE;
 
+    PrefLog("CopyFile: Close dest (notify may fire)");
     Close(outfh);
+    PrefLog("CopyFile: dest closed");
+   } else {
+    PrefLog("CopyFile: Open dest FAIL");
    }
    Close(infh);
+  } else {
+   PrefLog("CopyFile: Open source FAIL");
   }
   free(copybuf);
+ } else {
+  PrefLog("CopyFile: malloc FAIL");
  }
+ PrefLogU("CopyFile: done rc", (ULONG)rc);
  return(rc);
 }
 
@@ -140,6 +164,12 @@ static int mainprogram(struct WBArg *wa)
   if (SysBase->lib_Version>=39)
    OSV39=TRUE;
 
+  /* Official ENV:ToolManager/... or legacy flat ENV:ToolManager.prefs */
+  ResolvePrefsPaths();
+  PrefLog("main: prefs path");
+  PrefLog(PrefsFileName);
+  PrefLog(SavePrefsFileName);
+
   /* Set defaults */
   FromFileName=(char *)PrefsFileName;
   PubScreenName=NULL;
@@ -158,7 +188,7 @@ static int mainprogram(struct WBArg *wa)
     /* USE? */
     if (FindToolType(tt,"USE")) {
      /* Copy From file to preferences file */
-     CopyFile(wa->wa_Name,(char *)PrefsFileName);
+     InstallEnvPrefsFrom(wa->wa_Name);
 
      /* ...and exit */
      FreeDiskObject(dobj);
@@ -242,7 +272,7 @@ static int mainprogram(struct WBArg *wa)
    /* USE? */
    if (cmdlineparams.use) {
     /* Copy From file to preferences file */
-    CopyFile(FromFileName,(char *)PrefsFileName);
+    InstallEnvPrefsFrom(FromFileName);
 
     /* ...and exit */
     CloseResources();
@@ -421,7 +451,7 @@ static int mainprogram(struct WBArg *wa)
         PrefsPortSignalMask=1L << PrefsPort->mp_SigBit;
         AppMsgPortSignalMask=1L << AppMsgPort->mp_SigBit;
         SignalMask=IDCMPSignalMask | PrefsPortSignalMask |
-                    AppMsgPortSignalMask;
+                    AppMsgPortSignalMask | GetMoveWindowSignalMask();
 
         /* Go to boot directory */
         oldcd=CurrentDir(NULL);
@@ -435,6 +465,11 @@ static int mainprogram(struct WBArg *wa)
          /* Wait for messages */
          GotSigs=Wait(SignalMask);
 
+         /* Position preview window (private port) */
+         if (GotSigs & GetMoveWindowSignalMask()) {
+          HandleMoveWindowPort();
+         }
+
          /* IDCMP Event? */
          if (GotSigs & IDCMPSignalMask) {
           struct IntuiMessage *msg;
@@ -445,18 +480,23 @@ static int mainprogram(struct WBArg *wa)
            HandleIDCMPFuncPtr func=(HandleIDCMPFuncPtr)
                                     msg->IDCMPWindow->UserData;
 
-           /* Handle IDCMP Message. Window closed? */
-           if (data=(*func)(msg))
-            /* Yes. Main window closed? */
-            if (UpdateWindow)
-             /* No, call update function */
+           data=(*func)(msg);
+           /*
+            * Edit/main handlers that return non-NULL already GT_ReplyIMsg
+            * and often CloseWindow* themselves. Replying again deadlocks /
+            * corrupts. Only reply here when the handler left the msg open.
+            */
+           if (data) {
+            ProcessDeferredMoveWindow();
+            if (UpdateWindow) {
              (*UpdateWindow)(data);
-            else
-             /* Yes, quit program */
+            } else {
              notend=FALSE;
-           else
-            /* No, reply message */
+            }
+           } else {
             GT_ReplyIMsg(msg);
+            ProcessDeferredMoveWindow();
+           }
           }
          }
 
@@ -482,26 +522,33 @@ static int mainprogram(struct WBArg *wa)
          }
         }
 
-        /* Go back to old directory */
         CurrentDir(oldcd);
 
-        /* Close Main Window */
+        PrefLog("main: exit CloseMainWindow");
         CloseMainWindow();
+        PrefLog("main: exit FreeMoveWindow");
+        FreeMoveWindow();
 
-        /* End of program. Clear public screen pointer */
         PublicScreen=NULL;
        }
+       PrefLog("main: exit FreeReqButtonImage");
        FreeReqButtonImage();
       }
+      PrefLog("main: exit CloseFont");
       CloseFont(ScreenFont);
      }
+     PrefLog("main: exit FreeVisualInfo");
      FreeVisualInfo(ScreenVI);
     }
-    if (PublicScreen) UnlockPubScreen(NULL,PublicScreen);
+    if (PublicScreen) {
+     PrefLog("main: exit UnlockPubScreen");
+     UnlockPubScreen(NULL,PublicScreen);
+    }
    }
   }
 
   /* Free public screen list */
+  PrefLog("main: exit free PubScreenList");
   {
    struct Node *n1,*n2=GetHead(&PubScreenList);
 
@@ -516,11 +563,15 @@ static int mainprogram(struct WBArg *wa)
   }
 
   /* Free all object nodes */
+  PrefLog("main: exit FreeAllObjects");
   FreeAllObjects();
+  PrefLog("main: exit FreeAllObjects done");
  }
 
  /* Closing down... */
+ PrefLog("main: exit CloseResources");
  CloseResources();
+ PrefLog("main: exit done");
  return(0);
 }
 

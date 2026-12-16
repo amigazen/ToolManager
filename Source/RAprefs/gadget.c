@@ -119,3 +119,60 @@ ULONG MatchVanillaKey(unsigned char key, char *array)
   /* Key not found, return illegal value */
   return((ULONG)-1);
 }
+
+/*
+ * ReAction counterpart of DuplicateBuffer(): copy the contents of a
+ * string.gadget. Same contract as the GadTools version so the edit windows
+ * store identical data: NULL for an empty field (field is then omitted from
+ * the prefs file), (char *)-1 when out of memory or no gadget.
+ */
+char *DuplicateRAString(Object *strObj)
+{
+ STRPTR p;
+ char *s;
+
+ if (!strObj) return((char *)-1);
+
+ p=NULL;
+ GetAttr(STRINGA_TextVal,strObj,(ULONG *)&p);
+ if (!p || !*p) return(NULL);
+
+ if (s=malloc(strlen(p)+1)) {
+  strcpy(s,p);
+  return(s);
+ }
+ return((char *)-1);
+}
+
+/* Intuition window of an open ReAction window object, or NULL */
+struct Window *GetRAWindow(Object *winObj)
+{
+ struct Window *w;
+
+ w=NULL;
+ if (winObj) GetAttr(WINDOW_Window,winObj,(ULONG *)&w);
+ return(w);
+}
+
+/*
+ * Activate a string/integer gadget inside a ReAction layout (the layout.gadget
+ * equivalent of ActivateGadget(); needs the root layout of the window).
+ */
+void ActivateRAGadget(Object *layout, Object *winObj, Object *gadObj)
+{
+ struct Window *w;
+
+ if (layout && gadObj && (w=GetRAWindow(winObj)))
+  ActivateLayoutGadget((struct Gadget *)layout,w,NULL,(ULONG)gadObj);
+}
+
+/*
+ * Set one attribute of a gadget in a ReAction window. SetGadgetAttrs() with
+ * the window pointer makes the gadget redraw; plain SetAttrs() does not.
+ */
+void SetRAGadgetAttr(Object *winObj, Object *gadObj, ULONG tag, ULONG data)
+{
+ if (gadObj)
+  SetGadgetAttrs((struct Gadget *)gadObj,GetRAWindow(winObj),NULL,
+                 tag,data,TAG_END);
+}

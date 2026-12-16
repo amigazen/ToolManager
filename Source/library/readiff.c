@@ -497,8 +497,11 @@ struct TMImageData *ReadIFFData(char *name)
 {
  struct TMImageData *tmid=NULL;
 
- /* Open IFF parsing library */
- if (IFFParseBase=OpenLibrary("iffparse.library",0)) {
+ /* Keep iffparse open across loads; config.c may already hold it. */
+ if (!IFFParseBase) {
+  IFFParseBase=OpenLibrary("iffparse.library",0);
+ }
+ if (IFFParseBase) {
   struct IFFHandle *iff;
 
   DEBUG_PUTSTR("IFF Library opened.\n");
@@ -540,7 +543,6 @@ struct TMImageData *ReadIFFData(char *name)
    }
    FreeIFF(iff);
   }
-  CloseLibrary(IFFParseBase);
  }
  return(tmid);
 }
