@@ -13,6 +13,9 @@
 #include <proto/exec.h>
 #include <proto/intuition.h>
 #include <proto/locale.h>
+#include <proto/alib.h>
+#include <classes/requester.h>
+#include <proto/requester.h>
 #include "proto/toolmanager.h"
 
 #include <stdlib.h>
@@ -27,8 +30,54 @@ extern struct LocaleBase *LocaleBase;
 struct EasyStruct es={sizeof(struct EasyStruct),0,"ToolManager",
                       MSG_UTILITIES_QUITREQ_TEXT_STR,
                       MSG_UTILITIES_QUITREQ_GAD_STR};
+struct Library *RequesterBase=NULL; /* requester.class, optional */
 const char VersionString[]="\0$VER: ToolManager_Starter 2.1 ("
                            __COMMODORE_DATE__ ")";
+
+/* Ask the user to confirm quitting. Uses requester.class (V47+) when it is
+   installed, otherwise EasyRequestArgs(). Returns TRUE if the first gadget
+   ("Ok") was selected; both requesters number the gadgets 1,2,...,0. */
+static BOOL ConfirmQuit(void)
+{
+ BOOL rc=FALSE;
+ Object *reqobj;
+
+ /* Try to open requester.class (optional, V47+) */
+ RequesterBase=OpenLibrary("requester.class",47);
+
+ if (RequesterBase &&
+     (reqobj=NewObject(REQUESTER_GetClass(),NULL,TAG_DONE))) {
+  struct orRequest reqmsg;
+  struct TagItem tags[5];
+  struct Screen *screen;
+
+  /* No window to attach to: the requester opens on the default public
+     screen, which has to be locked while it is open */
+  if (screen=LockPubScreen(NULL)) {
+   tags[0].ti_Tag=REQ_Type;       tags[0].ti_Data=REQTYPE_INFO;
+   tags[1].ti_Tag=REQ_TitleText;  tags[1].ti_Data=(ULONG)es.es_Title;
+   tags[2].ti_Tag=REQ_BodyText;   tags[2].ti_Data=(ULONG)es.es_TextFormat;
+   tags[3].ti_Tag=REQ_GadgetText; tags[3].ti_Data=(ULONG)es.es_GadgetFormat;
+   tags[4].ti_Tag=TAG_DONE;       tags[4].ti_Data=0;
+
+   reqmsg.MethodID=RM_OPENREQ;
+   reqmsg.or_Attrs=tags;
+   reqmsg.or_Window=NULL;
+   reqmsg.or_Screen=screen;
+   rc=(DoMethodA(reqobj,(Msg)&reqmsg)==1);
+   UnlockPubScreen(NULL,screen);
+  }
+  DisposeObject(reqobj);
+ } else
+  /* No requester.class: classic EasyRequest */
+  rc=(EasyRequestArgs(NULL,&es,NULL,NULL)==1);
+
+ if (RequesterBase) {
+  CloseLibrary(RequesterBase);
+  RequesterBase=NULL;
+ }
+ return(rc);
+}
 
 /* CLI entry point */
 int main(int argc, char *argv[])
@@ -61,7 +110,7 @@ int main(int argc, char *argv[])
    }
 
    /* Show requester */
-   if (EasyRequestArgs(NULL,&es,NULL,NULL)) (void)QuitToolManager();
+   if (ConfirmQuit()) (void)QuitToolManager();
 
    /* Free locale stuff */
    if (LocaleBase) {

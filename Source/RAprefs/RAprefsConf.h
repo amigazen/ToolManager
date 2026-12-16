@@ -26,6 +26,11 @@
 #include <proto/string.h>
 #include <clib/reaction_lib_protos.h>
 
+/* requester.class (V47+) is used instead of EasyRequest() when available.
+   RequesterBase is opened in main.c and is NULL if the class is missing. */
+#include <classes/requester.h>
+#include <proto/requester.h>
+
 /* ReAction main window (replaces GadTools main window) */
 void   InitRAMainWindow(UWORD left, UWORD fheight);
 ULONG  OpenRAMainWindow(UWORD wx, UWORD wy);

@@ -14,6 +14,7 @@ static const char PrefsPortName[]="ToolManager_Prefs";
 /* Misc. data */
 struct Library *IFFParseBase=NULL;
 struct Library *UtilityBase=NULL;
+struct Library *RequesterBase=NULL; /* requester.class, optional */
 static struct MsgPort *PrefsPort=NULL;
 static char *FromFileName;
 static char *PubScreenName;
@@ -49,6 +50,9 @@ static BOOL OpenResources(void)
  /* Try to open workbench.library */
  WorkbenchBase=OpenLibrary("workbench.library",37);
 
+ /* Optional: requester.class replaces EasyRequest() when installed (OS 3.2+) */
+ RequesterBase=OpenLibrary("requester.class",47);
+
  if (!(AppMsgPort=CreateMsgPort())) return(FALSE);
  GetLocale();
 
@@ -64,6 +68,10 @@ static void CloseResources(void)
   struct Message *msg;
   while (msg=GetMsg(AppMsgPort)) ReplyMsg(msg);
   DeleteMsgPort(AppMsgPort);
+ }
+ if (RequesterBase) {
+  CloseLibrary(RequesterBase);
+  RequesterBase=NULL;
  }
  if (WorkbenchBase) CloseLibrary(WorkbenchBase);
  if (PrefsPort) {

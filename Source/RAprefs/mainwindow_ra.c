@@ -222,11 +222,53 @@ static void DisableObjectGadgets(BOOL disable)
  SetGadgetAttrs((struct Gadget *)GL[G_Remove],w,NULL,GA_Disabled,disable,TAG_END);
 }
 
+/* Show an information/query requester over the main window.
+   Uses requester.class when it could be opened (RequesterBase), otherwise
+   falls back to EasyRequestArgs(). "body" may contain RawDoFmt() format
+   specifiers which are filled from the "args" array (may be NULL).
+   Both paths use the same convention for the result: the buttons are
+   numbered 1,2,3,...,0 (last button is 0). */
+static LONG ShowRequester(char *body, char *gadgets, ULONG *args)
+{
+ Object *reqobj;
+
+ if (RequesterBase && (reqobj=NewObject(REQUESTER_GetClass(),NULL,TAG_DONE))) {
+  struct orRequest reqmsg;
+  struct TagItem tags[7];
+  LONG rc;
+  UWORD n=0;
+
+  tags[n].ti_Tag=REQ_Type;       tags[n++].ti_Data=REQTYPE_INFO;
+  tags[n].ti_Tag=REQ_TitleText;  tags[n++].ti_Data=(ULONG)AppStrings[IX_MAINWIN_TITLE];
+  tags[n].ti_Tag=REQ_BodyText;   tags[n++].ti_Data=(ULONG)body;
+  tags[n].ti_Tag=REQ_GadgetText; tags[n++].ti_Data=(ULONG)gadgets;
+  if (args) {
+   tags[n].ti_Tag=REQ_VarArgs;   tags[n++].ti_Data=(ULONG)args;
+  }
+  tags[n].ti_Tag=TAG_DONE;       tags[n].ti_Data=0;
+
+  reqmsg.MethodID=RM_OPENREQ;
+  reqmsg.or_Attrs=tags;
+  reqmsg.or_Window=w;
+  reqmsg.or_Screen=w ? w->WScreen : NULL;
+  rc=(LONG)DoMethodA(reqobj,(Msg)&reqmsg);
+  DisposeObject(reqobj);
+  return(rc);
+ }
+
+ /* No requester.class (or no memory for the object): EasyRequest() */
+ es.es_TextFormat=body;
+ es.es_GadgetFormat=gadgets;
+ return(EasyRequestArgs(w,&es,NULL,args));
+}
+
 static void ConfigWriteError(char *s)
 {
- es.es_TextFormat=AppStrings[IX_MAINWIN_WRITE_ERROR];
- es.es_GadgetFormat=AppStrings[IX_FILEREQ_CANCEL_GAD];
- EasyRequest(w,&es,NULL,s);
+ ULONG args[1];
+
+ args[0]=(ULONG)s;
+ (void)ShowRequester(AppStrings[IX_MAINWIN_WRITE_ERROR],
+                     AppStrings[IX_FILEREQ_CANCEL_GAD],args);
 }
 
 static void LoadConfigFile(BOOL delobjs)
@@ -746,12 +788,11 @@ static BOOL DoMenuPick(USHORT menunum)
     }
     break;
    case MENU_ABOUT: {
-     es.es_TextFormat="ToolManager " TMVERSION "." TMREVISION " " __COMMODORE_DATE__ "\n\n"
-                      "(c) " TMCRYEARORIG " Stefan Becker\n"
-                      "(c) " TMCRYEAR " amigazen project\n\n";
-     es.es_GadgetFormat=AppStrings[IX_FILEREQ_OK_GAD];
      DisableWindow(w,&DummyReq);
-     EasyRequest(w,&es,NULL,NULL);
+     (void)ShowRequester("ToolManager " TMVERSION "." TMREVISION " " __COMMODORE_DATE__ "\n\n"
+                         "(c) " TMCRYEARORIG " Stefan Becker\n"
+                         "(c) " TMCRYEAR " amigazen project\n\n",
+                         AppStrings[IX_FILEREQ_OK_GAD],NULL);
      EnableWindow(w,&DummyReq,RA_WINDOW_IDCMP);
     }
     break;

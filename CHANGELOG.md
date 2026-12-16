@@ -7,12 +7,53 @@ ToolManager history is taken from the original documentation (Stefan Becker, 199
 
 ---
 
-## [2.2] - 2026-03-10
+## [2.2] - 2026-12-16
 
 ### Added
 
 - **workbench.library** Now uses the Workbench API to launch Tools if running v45 or later (from AmigaOS 3.2), instead of the WBStart-Handler (which is then no longer needed)
 - **Multiple AppMenus** When using workbench.library v44+, ToolManager can now create multiple Tools AppMenus on the Workbench menu strip
+- **ReAction preferences editor** New ReAction (ClassAct-style) version of the ToolManager preferences program, functionally complete with the original GadTools editor:
+  - Editors for Exec, Image, Sound, Menu, Icon, Dock and Access objects, with the same gadget logic and keyboard shortcuts as the GadTools version
+  - List requester for choosing objects, move window for positioning docks and icons
+  - Double-click on a list entry opens its editor; the list selection is restored after editing
+  - Save, Use and Test, with the same prefs file handling as the GadTools version
+- **Official prefs paths** Preferences are now read from and written to `ENV:ToolManager/toolmanager.prefs` and `ENVARC:ToolManager/toolmanager.prefs`; the old flat `ENV:ToolManager.prefs` paths are still read as a fallback, and Save, Use and Test also mirror to the legacy file so older tools keep working
+- **Dock Appear/Disappear** Docks can be hidden and shown again through the Commodities Exchange Show/Hide commands; and the busy pointer is shown while the docks are inactive
+- **Datatypes images** Image objects can load any picture format with a datatype installed (PNG, JPEG, GIF, etc.); the picture is copied into the ILBM image data in memory (`dtimage.c`)
+- **Datatypes sounds** Sound objects can load any sound format with a datatype installed (WAV, AIFF, MP3, etc.); the sample is converted to the 8SVX-style sound data (`dtsound.c`)
+- **Remapped icons** With icon.library v44+, icons are loaded via `GetIconTagList` and remapped to the dock screen (`LayoutIconA`, `DrawIconStateA`), so palette-mapped (NewIcons/OS 3.5+) icons display correctly
+- **TMOP_Screen tag** New `TMOP_Screen` tag (`TAG_USER+259`) for image objects so callers can pass the screen used for icon remapping; `AddLinkTMObject()` takes an optional fifth argument (`struct TagItem *`) for the tags used when it creates the image object
+- **TM2Ascii** New tool that converts ToolManager preferences files to text and back, including multiple AppMenus
+- **requester.class** The ToolManager starter (quit confirmation) and the ReAction preferences editor (About and file write error) use `requester.class` V47+ when it is installed, falling back to `EasyRequest()` otherwise
+- **toolmanager.library autodoc** New `SDK/Autodocs/toolmanager.doc` documenting all public library functions and the `TMOP_*` tags
+
+### Changed
+
+- **Dock flag labels** Dock flags now have clearer names: Activated is "Open at Startup", Centered is "Mouse Relative", Frontmost is "Open on Frontmost Screen", Backdrop is "Backdrop mode", Sticky is "Keep Position", Menu is "Add Menu", Pop Up is "Close on Click", Text is "Text only", Pattern is "Backfill Pattern" and Vertical is "Vertical Dragbar"; all locale catalogs are translated
+- **Dock window layout** The dock editor in both prefs programs uses a two-column, font-sensitive checkbox layout (new `LabelWidth()` measures labels the way gtlayout does), so the window fits small screens
+- **Dialog text** "OK" button is now "Ok"; the quit confirmation is shortened to a single question wrapped onto two lines, with Ok|Cancel buttons, in all locales
+- **About text** The preferences About requester describes version 2.2
+- **Prefs buffers** Reduced default buffer sizes in the prefs parser
+- **Version metadata** Version strings in all components set to 2.2
+
+### Fixed
+
+- **Dock crash** Fixed Docks crashing with an 8100 000F guru when opening icon images for display
+- **Prefs parsing** Fixed `lists.h` so Exec lists are parsed correctly, and fixed memory safety of parsing prefs file content including strings
+- **Saving prefs** Fixed saving of `ToolManager.prefs`
+- **Test/Save/Use** Fixed memory list corruption and notify races when writing the ENV prefs (Test, Save and Use)
+- **Empty prefs files** Fixed an empty or truncated official prefs file blocking the fallback to the legacy prefs file
+- **Prefs notify** Reloads triggered by prefs notification are coalesced, and StartNotify stays armed across reloads
+- **Handler teardown** Timer, AppMsg and broker ports are drained safely when the handler shuts down
+- **QuitToolManager** Fixed `QuitToolManager()` not waking the handler when the library open count was already zero
+- **ReAction event decoding** Fixed result decoding so gadgets and keys in the ReAction edit windows work reliably
+- **ReAction windows and ports** Fixed `EnableWindow` clobbering the window.class IDCMP flags, `CloseWindowSafely` draining the ReAction main port, `GT_GetIMsg(NULL)` after a sub-window closed, and the move window stealing the sub-window port
+- **List requester** Fixed the ReAction list requester result handling, and guarded against opening it twice
+- **ReAction startup** Fixed missing icon.library open, utility.library version, and path resolution in the ReAction prefs program
+- **Image editor** Fixed a leaked file string in the ReAction image editor
+- **Move window** The GadTools move window uses a private message port with deferred open/close, avoiding crashes and lockups
+- **Version strings** Fixed version strings in screennotify, prefs and wbstartup components, and library base mismatches
 
 ---
 
