@@ -1,0 +1,36 @@
+==id $VER: toolmanager_lib.sfd 2.2 (16.12.2026)
+*"toolmanager.library"
+==base _ToolManagerBase
+==basetype struct Library *
+==libname toolmanager.library
+==include <exec/types.h>
+==include <utility/tagitem.h>
+==include <libraries/toolmanager.h>
+==bias 30
+==version 1
+*
+* Offset -30 is reserved (ARexx) and not for applications
+*
+==private
+ULONG Reserved1() ()
+==public
+*
+* Handler control
+*
+VOID QuitToolManager() ()
+*
+* Handle management
+*
+APTR AllocTMHandle() ()
+VOID FreeTMHandle(APTR handle) (a0)
+*
+* Object management
+*
+BOOL CreateTMObjectTagList(APTR handle, STRPTR object, ULONG type, struct TagItem *tags) (a0,a1,d0,a2)
+==varargs
+BOOL CreateTMObjectTags(APTR handle, STRPTR object, ULONG type, ...) (a0,a1,d0,a2)
+BOOL DeleteTMObject(APTR handle, STRPTR object) (a0,a1)
+BOOL ChangeTMObjectTagList(APTR handle, STRPTR object, struct TagItem *tags) (a0,a1,a2)
+==varargs
+BOOL ChangeTMObjectTags(APTR handle, STRPTR object, ...) (a0,a1,a2)
+==end
